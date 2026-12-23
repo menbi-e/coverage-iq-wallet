@@ -12,11 +12,9 @@ export async function loadGuide(
   profile: { id: string; full_name: string; company: { id: string; name: string } },
 ): Promise<GuideData | null> {
   try {
-    const own = await supabase.from("profiles").select("guide_on").eq("id", profile.id).single();
-    if (own.error) throw new Error(own.error.message);
-    if (!own.data.guide_on) return null;
-
-    const [{ wallet, rules }, discounts, rewards, publications, stories, topups, unread] = await Promise.all([
+    // All at once, so the guide adds as little waiting as possible to a page.
+    const [own, { wallet, rules }, discounts, rewards, publications, stories, topups, unread] = await Promise.all([
+      supabase.from("profiles").select("guide_on").eq("id", profile.id).single(),
       getWallet(supabase),
       supabase.rpc("my_next_discounts"),
       supabase.rpc("client_rewards", { p_company_id: profile.company.id }),
@@ -29,8 +27,9 @@ export async function loadGuide(
         .eq("status", "paid"),
       countUnread(supabase),
     ]);
-    for (const { error } of [discounts, rewards, publications, stories, topups])
+    for (const { error } of [own, discounts, rewards, publications, stories, topups])
       if (error) throw new Error(error.message);
+    if (!own.data!.guide_on) return null;
     return {
       name: profile.full_name,
       companyName: profile.company.name,
