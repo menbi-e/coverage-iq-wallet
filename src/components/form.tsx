@@ -93,13 +93,18 @@ function SubmitButton({ label, pendingLabel }: { label: string; pendingLabel: st
   );
 }
 
-export function Notice({ tone, children }: { tone: "error" | "success"; children: ReactNode }) {
+const NOTICE_COLORS = {
+  error: "border-danger text-danger",
+  success: "border-ok text-ok",
+  warning: "border-accent text-ink",
+  info: "border-ink text-ink",
+};
+
+export function Notice({ tone, children }: { tone: keyof typeof NOTICE_COLORS; children: ReactNode }) {
   return (
     <p
       role={tone === "error" ? "alert" : "status"}
-      className={`border bg-white p-4 ${
-        tone === "error" ? "border-danger text-danger" : "border-ok text-ok"
-      }`}
+      className={`border bg-white p-4 ${NOTICE_COLORS[tone]}`}
     >
       {children}
     </p>

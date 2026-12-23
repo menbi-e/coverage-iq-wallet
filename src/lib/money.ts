@@ -1,0 +1,91 @@
+import type { Database } from "./supabase/types";
+
+/** 1 AED = 100 fils. Money is always whole fils, never decimals. */
+export const FILS_PER_AED = 100;
+
+export type MoneyRules = Database["public"]["Tables"]["settings"]["Row"];
+
+const wholeAed = new Intl.NumberFormat("en-US");
+
+/** 2625000 → "26,250 AED". Shows fils only when there are any. */
+export function formatAed(fils: number): string {
+  const sign = fils < 0 ? "-" : "";
+  const size = Math.abs(fils);
+  const rest = size % FILS_PER_AED;
+  const decimals = rest ? `.${String(rest).padStart(2, "0")}` : "";
+  return `${sign}${wholeAed.format(Math.floor(size / FILS_PER_AED))}${decimals} AED`;
+}
+
+/** 2625050 → "26250.50", for spreadsheets. */
+export function plainAed(fils: number): string {
+  const size = Math.abs(fils);
+  const rest = String(size % FILS_PER_AED).padStart(2, "0");
+  return `${fils < 0 ? "-" : ""}${Math.floor(size / FILS_PER_AED)}.${rest}`;
+}
+
+/** 800 → "8%" */
+export function formatPercent(bps: number): string {
+  return `${bps / 100}%`;
+}
+
+/** Reads a typed amount like "12,500". Null unless it is whole AED. */
+export function parseWholeAed(text: string): number | null {
+  const digits = text.replace(/[,\s]/g, "");
+  if (!/^\d{1,9}$/.test(digits)) return null;
+  return Number(digits) * FILS_PER_AED;
+}
+
+/**
+ * What a top-up costs and gives, for showing before payment. The database works
+ * it out again (start_topup) and refuses to go on if the total is different.
+ */
+export function quoteTopup(creditFils: number, rules: MoneyRules) {
+  const bonusBps =
+    creditFils >= rules.bonus_2_from_fils
+      ? rules.bonus_2_bps
+      : creditFils >= rules.bonus_1_from_fils
+        ? rules.bonus_1_bps
+        : 0;
+  const bonusFils = Math.floor((creditFils * bonusBps) / 10_000);
+  const vatFils = Math.floor((creditFils * rules.vat_bps + 5_000) / 10_000);
+  const included = Math.floor(creditFils / rules.included_every_fils);
+
+  return {
+    creditFils,
+    bonusFils,
+    vatFils,
+    totalFils: creditFils + vatFils,
+    pressReleases: included * rules.included_press_releases,
+    bios: included * rules.included_bios,
+  };
+}
+
+/** A plain-words reason the amount can't be used, or null if it is fine. */
+export function topupAmountProblem(
+  creditFils: number | null,
+  rules: MoneyRules,
+  isFirst: boolean,
+): string | null {
+  if (creditFils === null) return "Please enter a whole amount in AED, like 15,000.";
+  const min = isFirst ? rules.first_topup_min_fils : rules.topup_min_fils;
+  if (creditFils < min)
+    return isFirst
+      ? `Your first top-up must be at least ${formatAed(min)}.`
+      : `Please top up at least ${formatAed(min)}.`;
+  if (creditFils > rules.topup_max_fils)
+    return `The most you can top up at once is ${formatAed(rules.topup_max_fils)}.`;
+  return null;
+}
+
+/** "2 press releases and 2 bios", or null when nothing is included. */
+export function includedText(pressReleases: number, bios: number): string | null {
+  const parts = [
+    pressReleases && `${pressReleases} press ${pressReleases === 1 ? "release" : "releases"}`,
+    bios && `${bios} ${bios === 1 ? "bio" : "bios"}`,
+  ].filter(Boolean);
+  return parts.length ? parts.join(" and ") : null;
+}
+
+export function receiptName(receiptNumber: number): string {
+  return `CIQ-${String(receiptNumber).padStart(6, "0")}`;
+}

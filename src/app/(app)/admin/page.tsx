@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import Form from "next/form";
 import { Button, ButtonLink } from "@/components/button";
 import { requireAdmin } from "@/lib/auth";
+import { formatDate } from "@/lib/dates";
+import { formatAed } from "@/lib/money";
 
 export const metadata: Metadata = { title: "Clients" };
 
 const PAGE_SIZE = 25;
-const dateFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "Asia/Dubai" });
 
 function pageHref(search: string, page: number) {
   const params = new URLSearchParams();
@@ -62,14 +63,28 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
             {clients.map((client) => (
               <li
                 key={client.id}
-                className="grid gap-x-6 gap-y-1 border-b border-line py-5 md:grid-cols-[2fr_3fr_auto] md:items-baseline"
+                className="grid gap-x-6 gap-y-1 border-b border-line py-5 md:grid-cols-[2fr_3fr_2fr] md:items-baseline"
               >
                 <h2 className="min-w-0 text-lg break-words">{client.company_name}</h2>
                 <p className="min-w-0 break-words">
                   {client.full_name}
                   <span className="block text-muted">{client.email}</span>
+                  <span className="block text-sm text-muted">Joined {formatDate(client.created_at)}</span>
                 </p>
-                <p className="text-sm text-muted">Joined {dateFormat.format(new Date(client.created_at))}</p>
+                <div className="mt-2 md:mt-0 md:text-right">
+                  <p className="font-heading text-lg font-semibold">
+                    {formatAed(client.ready_fils)}
+                    <span className="font-sans text-sm font-normal text-muted"> ready to spend</span>
+                  </p>
+                  {client.held_fils > 0 && (
+                    <p className="text-sm text-muted">{formatAed(client.held_fils)} on hold</p>
+                  )}
+                  {client.is_low && (
+                    <p className="mt-2 inline-block border border-accent px-2 py-1 text-sm font-semibold text-accent">
+                      Low balance
+                    </p>
+                  )}
+                </div>
               </li>
             ))}
           </ul>

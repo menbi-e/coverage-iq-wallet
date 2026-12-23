@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseConfig } from "@/lib/supabase/config";
 
-const PRIVATE_PATHS = ["/home", "/account", "/admin"];
+const PRIVATE_PATHS = ["/home", "/topup", "/transactions", "/receipts", "/account", "/admin"];
 const LOGGED_OUT_PATHS = ["/login", "/signup"];
 
 /**
@@ -58,5 +58,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/|auth/confirm|.*\\.(?:ico|svg|png|jpg|txt|xml)$).*)"],
+  matcher: ["/((?!_next/|api/|auth/confirm|.*\\.(?:ico|svg|png|jpg|txt|xml)$).*)"],
 };
