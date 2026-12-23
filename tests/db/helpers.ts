@@ -91,13 +91,46 @@ export async function expectHistoryAddsUp(person: Person) {
   let held = 0;
   for (const entry of await history(person)) {
     const amount = entry.amount_fils;
-    if (["topup", "release", "refund"].includes(entry.type)) ready += amount;
-    if (["hold", "expire"].includes(entry.type)) ready -= amount;
+    if (["topup", "release", "refund", "adjust_add", "cash_refund_returned"].includes(entry.type)) ready += amount;
+    if (["hold", "expire", "adjust_remove"].includes(entry.type)) ready -= amount;
     if (entry.type === "hold") held += amount;
-    if (["release", "deduct"].includes(entry.type)) held -= amount;
+    if (["release", "deduct", "cash_refund"].includes(entry.type)) held -= amount;
     expect([entry.ready_after_fils, entry.held_after_fils]).toEqual([ready, held]);
   }
   const current = await parts(person);
   expect(current.reduce((sum, [available]) => sum + available, 0)).toBe(ready);
   expect(current.reduce((sum, [, onHold]) => sum + onHold, 0)).toBe(held);
+}
+
+/** Requests a story at the given price, and moves it to the given status. */
+export async function placeStory(
+  client: Person,
+  admin: Person,
+  priceFils: number,
+  status: "requested" | "live" | "not_published",
+) {
+  const name = `Test ${randomUUID()}`;
+  await rows(
+    `insert into public.publications
+       (name, tier, price_fils, turnaround_days, audience, sectors, markets, languages)
+     values ($1, 'digital', $2, 5, 'Test', '{Test}', '{UAE}', '{English}')`,
+    [name, priceFils],
+  );
+  const [{ id }] = await rows<{ id: string }>(
+    `select s.id from public.publications p, private.story_terms($2) t, public.request_story(
+       $1, gen_random_uuid(), p.id, 'Big news', 'x', null, null, null,
+       p.price_fils - p.price_fils * t.discount_bps / 10000) s
+     where p.name = $3`,
+    [client.id, client.companyId, name],
+  );
+  const advance = (to: string) =>
+    rows("select public.advance_story($1, $2, $3, 'https://example.com/a')", [admin.id, id, to]);
+  if (status !== "requested") await advance("pitching");
+  if (status === "live") {
+    await advance("secured");
+    await advance("live");
+  }
+  if (status === "not_published")
+    await rows("select public.close_story($1, $2, 'outlet', 'No space')", [admin.id, id]);
+  return id;
 }

@@ -35,6 +35,12 @@ export function parseWholeAed(text: string): number | null {
   return Number(digits) * FILS_PER_AED;
 }
 
+/** Reads "1,234.50" as 123450 fils, and "8.5" percent as 850. Null if it isn't a number. */
+export function parseAed(text: string): number | null {
+  const match = /^(\d{1,9})(?:\.(\d{1,2}))?$/.exec(text.replace(/[,\s]/g, ""));
+  return match && Number(match[1]) * FILS_PER_AED + Number((match[2] ?? "").padEnd(2, "0"));
+}
+
 /**
  * What a top-up costs and gives, for showing before payment. The database works
  * it out again (start_topup) and refuses to go on if the total is different.

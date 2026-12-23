@@ -9,6 +9,7 @@ import { formatAed, parseWholeAed, topupAmountProblem } from "@/lib/money";
 import { getPayments } from "@/lib/payments";
 import { getWallet } from "@/lib/wallet";
 
+const CHANGED = "The price or bonus has just changed. Please reload the page and check the new amounts.";
 const TRY_AGAIN = "We couldn't open the payment page. Nothing was charged. Please try again.";
 
 export async function startTopup(_: FormState, formData: FormData): Promise<FormState> {
@@ -29,10 +30,15 @@ export async function startTopup(_: FormState, formData: FormData): Promise<Form
     p_expected_total_fils: Number(readText(formData, "expected_total")) || 0,
   });
   if (error) {
-    if (error.message === "price_changed")
-      return { error: "The price has just changed. Please check the new total and try again." };
+    if (error.message === "price_changed") return { error: CHANGED };
     console.error("Could not start top-up", error.message);
     return { error: TRY_AGAIN };
+  }
+
+  // The rules changed while the page was open, and the client saw another bonus.
+  if (String(topup.bonus_fils) !== readText(formData, "expected_bonus")) {
+    await payments.db.rpc("set_topup_status", { p_topup_id: topup.id, p_status: "cancelled" });
+    return { error: CHANGED };
   }
 
   const origin = (await headers()).get("origin") ?? "";

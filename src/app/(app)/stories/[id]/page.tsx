@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { AmountRow } from "@/components/amount-row";
 import { ButtonLink } from "@/components/button";
 import { Disclosure } from "@/components/disclosure";
 import { ActionForm, Notice } from "@/components/form";
@@ -119,16 +120,33 @@ async function AfterNotPublished({ story, supabase }: { story: Story; supabase: 
   if (story.next_choice === "refund") {
     const { data: request, error } = await supabase
       .from("refund_requests")
-      .select("*")
+      .select("*, cash_refunds(id, total_fils, status)")
       .eq("story_id", story.id)
       .single();
     if (error) throw new Error(`Could not load refund request: ${error.message}`);
+    const sent = request.cash_refunds.filter(({ status }) => status !== "failed");
     return (
-      <Notice tone="info">
-        {request.status === "open"
-          ? `You asked for a refund of ${formatAed(request.paid_fils)}. The agency will answer here. Until then the credit stays in your wallet.`
-          : `The agency answered your refund request: ${request.note}`}
-      </Notice>
+      <div className="flex flex-col gap-4">
+        <Notice tone="info">
+          {request.status === "open" &&
+            `You asked for a refund of ${formatAed(request.paid_fils)}. The agency will answer here. Until then the credit stays in your wallet.`}
+          {request.status === "approved" && `The agency approved your refund: ${request.note}`}
+          {request.status === "declined" &&
+            `The agency declined your refund request: ${request.note} The credit is still yours to spend.`}
+          {request.status === "handled" && `The agency answered your refund request: ${request.note}`}
+        </Notice>
+        {sent.length > 0 && (
+          <dl>
+            {sent.map(({ id, total_fils, status }) => (
+              <AmountRow
+                key={id}
+                label={status === "paid" ? "Sent to your card, with VAT" : "Being sent to your card, with VAT"}
+                value={formatAed(total_fils)}
+              />
+            ))}
+          </dl>
+        )}
+      </div>
     );
   }
 

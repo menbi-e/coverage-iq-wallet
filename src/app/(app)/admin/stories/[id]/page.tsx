@@ -1,22 +1,25 @@
+import { randomUUID } from "node:crypto";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Disclosure } from "@/components/disclosure";
 import { ActionForm, Notice } from "@/components/form";
+import { ReviewForm, TextField } from "@/components/review-form";
 import { OutsideLink, StoryDetails } from "@/components/story-details";
 import { StatusTag } from "@/components/story-list";
 import { StorySteps } from "@/components/story-steps";
 import { TextLink } from "@/components/text-link";
 import { requireAdmin } from "@/lib/auth";
-import { formatAed } from "@/lib/money";
+import { formatAed, plainAed } from "@/lib/money";
+import { REFUND_STATUS } from "@/lib/refunds";
 import type { Story } from "@/lib/stories";
 import { isUuid } from "@/lib/uuid";
-import { answerRefund, closeStory, moveForward } from "../actions";
+import { closeStory, moveForward, refundStory } from "../actions";
 
 export const metadata: Metadata = { title: "Story" };
 
-export default async function AdminStoryPage({ params }: PageProps<"/admin/stories/[id]">) {
+export default async function AdminStoryPage({ params, searchParams }: PageProps<"/admin/stories/[id]">) {
   const { supabase } = await requireAdmin();
-  const { id } = await params;
+  const [{ id }, { saved }] = await Promise.all([params, searchParams]);
   if (!isUuid(id)) notFound();
 
   const [{ data: story, error }, refund] = await Promise.all([
@@ -30,11 +33,14 @@ export default async function AdminStoryPage({ params }: PageProps<"/admin/stori
   const { data: contact } = await supabase
     .from("profiles")
     .select("full_name, email")
-    .eq("id", story.created_by)
+    .eq("company_id", story.company_id)
+    .limit(1)
     .maybeSingle();
+  const left = (story.charge_fils ?? 0) - story.refunded_fils;
 
   return (
     <div className="flex flex-col gap-12">
+      {saved && <Notice tone="success">Saved. The client has been notified.</Notice>}
       <div>
         <TextLink href="/admin/stories">All stories</TextLink>
         <h1 className="mt-4 text-4xl break-words sm:text-5xl">{story.title}</h1>
@@ -43,39 +49,47 @@ export default async function AdminStoryPage({ params }: PageProps<"/admin/stori
           {story.publication_name}
         </p>
         <p className="mt-2 break-words text-muted">
-          {[story.company.name, contact?.full_name, contact?.email].filter(Boolean).join(", ")}
+          {[contact?.full_name, contact?.email].filter(Boolean).join(", ")}
         </p>
+        <TextLink href={`/admin/clients/${story.company_id}`}>{story.company.name}</TextLink>
+        {story.logged_by_agency && <p className="text-sm text-muted">Logged by the agency</p>}
         {story.live_url && <OutsideLink href={story.live_url}>Open the live story</OutsideLink>}
       </div>
 
-      {refund.data?.status === "open" && (
-        <section className="max-w-xl border border-accent bg-white p-6 sm:p-8">
-          <h2 className="text-2xl">Refund request</h2>
-          <p className="mt-3">
-            The client asked for {formatAed(refund.data.paid_fils)} back. That is the paid part. The
-            credit is still in their wallet.
-          </p>
-          <p className="mt-2 mb-6 text-muted">
-            Answering closes the request and tells the client. It doesn&apos;t move any money.
-          </p>
-          <ActionForm
-            action={answerRefund}
-            submitLabel="Send answer"
-            pendingLabel="Sending..."
-            fields={[{ name: "note", label: "Your answer to the client", maxLength: 500 }]}
-          >
-            <input type="hidden" name="id" value={refund.data.id} />
-          </ActionForm>
+      {refund.data && (
+        <section>
+          <h2 className="text-2xl">Cash refund request</h2>
+          <p className="mt-3 text-muted">{REFUND_STATUS[refund.data.status]}</p>
+          <TextLink href={`/admin/refunds/${refund.data.id}`}>
+            {refund.data.status === "open" ? "Answer this request" : "See the request"}
+          </TextLink>
         </section>
-      )}
-      {refund.data?.status === "handled" && (
-        <Notice tone="info">Refund request answered: {refund.data.note}</Notice>
       )}
 
       <StorySteps story={story} />
       {/* A new key per step clears the old form and its messages. */}
       <AdminActions key={story.status} story={story} />
       <StoryDetails story={story} />
+      {story.status === "live" && left > 0 && (
+        <section className="max-w-xl">
+          <Disclosure label="Refund this story">
+            {/* A new key after each refund clears the form. */}
+            <ReviewForm key={left} action={refundStory} submitLabel="Check the refund">
+              <input type="hidden" name="story_id" value={story.id} />
+              <input type="hidden" name="refund_id" value={randomUUID()} />
+              <TextField
+                name="amount"
+                label="Amount to give back (AED)"
+                inputMode="decimal"
+                autoComplete="off"
+                defaultValue={plainAed(left).replace(/\.00$/, "")}
+                hint={`Up to ${formatAed(left)}. It goes back to the client's balance, not to their card.`}
+              />
+              <TextField name="reason" label="Reason (the client sees this)" maxLength={500} />
+            </ReviewForm>
+          </Disclosure>
+        </section>
+      )}
     </div>
   );
 }

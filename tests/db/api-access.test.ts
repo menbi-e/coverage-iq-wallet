@@ -27,12 +27,14 @@ async function signUp(): Promise<Person & { api: SupabaseClient }> {
 }
 
 const TABLES = ["topups", "credit_parts", "transactions", "stories", "refund_requests", "notifications"];
+const ADMIN_TABLES = ["audit_log", "adjustments", "story_refunds", "cash_refunds"];
 let alice: Awaited<ReturnType<typeof signUp>>;
 let bob: Awaited<ReturnType<typeof signUp>>;
 let admin: Awaited<ReturnType<typeof signUp>>;
 let aliceHold: string;
 let aliceStory: string;
 let aliceDraft: string;
+let aliceRequest: string;
 
 beforeAll(async () => {
   [alice, bob, admin] = await Promise.all([signUp(), signUp(), signUp()]);
@@ -54,6 +56,9 @@ beforeAll(async () => {
   await rows("select public.advance_story($1, $2, 'pitching')", [admin.id, aliceStory]);
   await rows("select public.close_story($1, $2, 'outlet', 'No space')", [admin.id, aliceStory]);
   await rows("select public.choose_after_not_published($1, $2, 'refund')", [alice.id, aliceStory]);
+  [{ id: aliceRequest }] = await rows<{ id: string }>(
+    "select id from public.refund_requests where story_id = $1", [aliceStory],
+  );
   const bigHold = await hold(alice, aed(21_000));
   aliceDraft = await request("The National");
   await rows("select public.release_hold($1, null)", [bigHold]);
@@ -76,9 +81,9 @@ test("clients read their own wallet and nobody else's", async () => {
 });
 
 test("visitors who aren't logged in get nothing", async () => {
-  for (const table of [...TABLES, "settings", "publications", "holds", "hold_parts"])
+  for (const table of [...TABLES, "settings", "publications", "holds", "hold_parts", ...ADMIN_TABLES])
     expect((await connect().from(table).select("*")).error?.code).toBe("42501");
-  for (const name of ["my_wallet", "my_story_terms", "stories_needing_action", "search_stories"])
+  for (const name of ["my_wallet", "my_story_terms", "stories_needing_action", "search_stories", "admin_overview", "clients_running_low"])
     expect((await connect().rpc(name)).error?.code).toBe("42501");
 });
 
@@ -89,6 +94,7 @@ test("no logged-in user can write to a wallet table, not even an admin", async (
       ...[...TABLES, "holds"].map((name) => [name, "company_id", alice.companyId]),
       ["hold_parts", "hold_id", aliceHold],
       ["publications", "id", randomUUID()],
+      ...ADMIN_TABLES.map((name) => [name, "created_at", "2020-01-01"]),
     ]) {
       const results = await Promise.all([
         api.from(table).insert({ [column]: value } as never),
@@ -127,7 +133,29 @@ test("no logged-in user can call a function that changes a balance", async () =>
     ["choose_after_not_published", { p_user_id: alice.id, p_story_id: aliceStory, p_choice: "refund" }],
     ["advance_story", { p_admin_id: admin.id, p_story_id: aliceStory, p_to: "live", p_live_url: "https://a.com" }],
     ["close_story", { p_admin_id: admin.id, p_story_id: aliceStory, p_ended_by: "agency", p_reason: "x" }],
-    ["handle_refund_request", { p_admin_id: admin.id, p_request_id: randomUUID(), p_note: "x" }],
+    ["refund_story", {
+      p_admin_id: admin.id, p_refund_id: randomUUID(), p_story_id: aliceStory, p_amount_fils: 1,
+      p_expected_left_fils: 1, p_reason: "x",
+    }],
+    ["adjust_credit", {
+      p_admin_id: admin.id, p_adjustment_id: randomUUID(), p_company_id: alice.companyId,
+      p_direction: "add", p_amount_fils: 1, p_expected_ready_fils: 1, p_reason: "x",
+    }],
+    ["log_story", {
+      p_admin_id: admin.id, p_story_id: randomUUID(), p_company_id: alice.companyId,
+      p_publication_id: randomUUID(), p_title: "x", p_description: "x", p_included_item: null,
+      p_price_fils: 1, p_price_reason: "x", p_status: "live", p_live_url: "https://a.com",
+      p_expected_charge_fils: 1,
+    }],
+    ["approve_refund", { p_admin_id: admin.id, p_request_id: aliceRequest, p_note: "x", p_expected_total_fils: 1 }],
+    ["decline_refund", { p_admin_id: admin.id, p_request_id: aliceRequest, p_note: "x" }],
+    ["settle_cash_refund", { p_cash_refund_id: randomUUID(), p_stripe_refund_id: "re_x", p_status: "paid" }],
+    ["save_publication", {
+      p_admin_id: admin.id, p_publication_id: randomUUID(), p_name: "x", p_tier: "digital", p_price_fils: 1,
+      p_turnaround_days: 1, p_audience: "x", p_sectors: ["x"], p_markets: ["x"], p_languages: ["x"],
+      p_is_active: true, p_reason: "x",
+    }],
+    ["update_rules", { p_admin_id: admin.id, p_version: 1, p_changes: { vat_bps: 0 }, p_reason: "x" }],
   ];
   for (const { api } of [alice, bob, admin, { api: connect() }])
     for (const [name, args] of calls)
@@ -140,17 +168,16 @@ test("no logged-in user can call a function that changes a balance", async () =>
      and has_function_privilege('authenticated', oid, 'execute') order by proname`,
   );
   expect(reachable.map((row) => row.proname)).toEqual([
-    "my_story_terms", "my_wallet", "search_clients", "search_stories", "stories_needing_action",
+    "admin_overview", "client_story_terms", "clients_running_low", "my_story_terms", "my_wallet",
+    "refund_request_lines", "search_clients", "search_stories", "stories_needing_action",
   ]);
 });
 
-test("clients read the money rules, and only admins change them", async () => {
+test("everyone reads the money rules, and nobody changes them through the API", async () => {
   const read = () => bob.api.from("settings").select("expiry_warning_days").single();
   expect((await read()).data).toEqual({ expiry_warning_days: 30 });
-  expect((await bob.api.from("settings").update({ vat_bps: 0 }).eq("id", true).select()).data).toEqual([]);
-  // Same value, so other tests running now aren't affected.
-  const change = await admin.api.from("settings").update({ expiry_warning_days: 30 }).eq("id", true).select();
-  expect(change.data).toHaveLength(1);
+  for (const { api } of [bob, admin])
+    expect((await api.from("settings").update({ vat_bps: 0 }).eq("id", true)).error?.code).toBe("42501");
   expect((await admin.api.from("settings").delete().eq("id", true)).error?.code).toBe("42501");
 });
 
@@ -200,4 +227,19 @@ test("hidden publications are hidden from clients", async () => {
   );
   expect((await alice.api.from("publications").select("id").eq("name", name)).data).toEqual([]);
   expect((await admin.api.from("publications").select("id").eq("name", name)).data).toHaveLength(1);
+});
+
+test("the admin pages' numbers and the audit log are empty for clients", async () => {
+  const calls: [string, Record<string, unknown>][] = [
+    ["admin_overview", {}], ["clients_running_low", {}],
+    ["client_story_terms", { p_company_id: alice.companyId }],
+    ["refund_request_lines", { p_request_id: aliceRequest }],
+  ];
+  for (const [name, args] of calls) {
+    expect([name, (await alice.api.rpc(name, args)).data]).toEqual([name, []]);
+    expect((await admin.api.rpc(name, args)).data.length).toBeGreaterThan(0);
+  }
+  expect((await alice.api.from("audit_log").select("*")).data).toEqual([]);
+  const log = await admin.api.from("audit_log").select("action, reason").eq("company_id", alice.companyId);
+  expect(log.data).toContainEqual({ action: "story_closed", reason: "No space" });
 });

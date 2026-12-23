@@ -20,7 +20,7 @@ export default async function NotificationsPage({ searchParams }: PageProps<"/no
   const [{ data, count, error }, unread] = await Promise.all([
     supabase
       .from("notifications")
-      .select("*, story:stories!inner(title, publication_name)", { count: "exact" })
+      .select("*, story:stories(title, publication_name)", { count: "exact" })
       .eq("company_id", profile.company.id)
       .order("id", { ascending: false })
       .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1),
@@ -54,7 +54,7 @@ export default async function NotificationsPage({ searchParams }: PageProps<"/no
           {notifications.map((item) => {
             const { title, text } = notificationText(
               item.kind,
-              item.story.publication_name ?? "the publication",
+              item.story?.publication_name ?? "the publication",
               item.amount_fils,
             );
             return (
@@ -71,9 +71,14 @@ export default async function NotificationsPage({ searchParams }: PageProps<"/no
                   </h2>
                   <p>{text}</p>
                   <p className="text-sm break-words text-muted">
-                    {item.story.title}, {formatDateTime(item.created_at)}
+                    {item.story && `${item.story.title}, `}
+                    {formatDateTime(item.created_at)}
                   </p>
-                  <TextLink href={`/stories/${item.story_id}`}>See story</TextLink>
+                  {item.story_id ? (
+                    <TextLink href={`/stories/${item.story_id}`}>See story</TextLink>
+                  ) : (
+                    <TextLink href="/transactions">See transactions</TextLink>
+                  )}
                 </div>
                 {!item.read_at && (
                   <div className="shrink-0 pr-5">

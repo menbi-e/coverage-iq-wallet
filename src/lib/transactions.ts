@@ -11,6 +11,10 @@ export const TRANSACTION_TYPES: Record<TransactionType, { label: string; sign: 1
   deduct: { label: "Charged", sign: -1 },
   refund: { label: "Refund", sign: 1 },
   expire: { label: "Expired", sign: -1 },
+  adjust_add: { label: "Added by the agency", sign: 1 },
+  adjust_remove: { label: "Removed by the agency", sign: -1 },
+  cash_refund: { label: "Cash refund", sign: -1 },
+  cash_refund_returned: { label: "Cash refund returned", sign: 1 },
 };
 
 export const isTransactionType = (value: unknown): value is TransactionType =>
