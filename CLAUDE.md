@@ -4,7 +4,7 @@
 Coverage IQ Wallet: a web app where PR clients of a Dubai agency load AED credit, request media placements, and are charged only when a story is live. Two roles: client and admin (agency staff). Users are not technical, so use plain words and few clicks. Main message: "Your credit stays yours until your story is live."
 
 ## Stack
-Next.js, TypeScript, Tailwind, Supabase (login, database), Vercel (region hnd1), Stripe test mode, Resend for email.
+Next.js, TypeScript, Tailwind, Supabase (login, database), Vercel (region hnd1), Stripe test mode, Gmail SMTP for email.
 
 ## Money rules (all numbers editable by admin)
 - Store money as whole fils, never decimals.

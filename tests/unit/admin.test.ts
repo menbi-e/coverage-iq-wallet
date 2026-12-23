@@ -8,6 +8,9 @@ const current = {
   ...RULES, package_amounts_fils: [aed(10_000), aed(25_000), aed(50_000)], volume_discount_bps: 500,
   volume_discount_from_placement: 3, volume_discount_window_days: 30, max_discount_bps: 1_000,
   credit_valid_months: 12, expiry_warning_days: 30, returned_credit_days: 30, low_balance_fils: aed(5_000), version: 1,
+  silver_from_fils: aed(10_000), silver_free_digital_features: 1, gold_from_fils: aed(30_000), gold_free_digital_features: 1,
+  platinum_from_fils: aed(75_000), platinum_free_business_features: 1, free_digital_max_fils: aed(2_600),
+  free_business_max_fils: aed(4_500), tier_nudge_fils: aed(3_000), offer_ending_hours: 48,
 } as MoneyRules;
 
 /** Fills in the form with the current rules, except for some fields. */
@@ -35,6 +38,8 @@ test("rules that don't fit together are refused next to the right field", () => 
     ["bonus_1_bps", "60"], ["bonus_2_bps", "7"], ["bonus_2_from_fils", "25000"], ["bonus_1_from_fils", "0"],
     ["volume_discount_bps", "11"], ["vat_bps", "26"], ["vat_bps", "five"], ["first_topup_min_fils", "500"],
     ["first_topup_min_fils", "600000"], ["credit_valid_months", "0"], ["credit_valid_months", "1.5"], ["low_balance_fils", "-1"],
+    ["silver_from_fils", "0"], ["gold_from_fils", "10000"], ["platinum_from_fils", "30000"], ["silver_free_digital_features", "11"],
+    ["free_digital_max_fils", "0"], ["tier_nudge_fils", "-1"], ["offer_ending_hours", "0"], ["offer_ending_hours", "337"],
   ]) expect(Object.keys(submit({ [key]: value }).errors ?? {})).toContain(key);
 });
 
@@ -57,6 +62,12 @@ test("the preview shows examples before and after", () => {
     ["Worst case total discount", "20% → 22%"],
   ]);
   expect(warnings).toHaveLength(2);
+});
+
+test("changing a tier warns that it counts for everyone", () => {
+  const { lines, warnings } = previewRules(current, submit({ silver_from_fils: "12000" }).next);
+  expect(lines[0]).toEqual(["Silver starts at", "10,000 AED → 12,000 AED"]);
+  expect(warnings).toEqual([expect.stringContaining("every client right away")]);
 });
 
 test("audit values are shown in plain words", () => {

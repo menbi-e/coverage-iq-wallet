@@ -1,6 +1,8 @@
+import { after } from "next/server";
 import { MainMenu } from "@/components/main-menu";
 import { SiteHeader } from "@/components/site-header";
 import { requireUser } from "@/lib/auth";
+import { runBackgroundWork } from "@/lib/email/send";
 import { countUnread } from "@/lib/notifications";
 
 const ADMIN_LINKS = [
@@ -9,6 +11,7 @@ const ADMIN_LINKS = [
   { href: "/admin/stories", label: "Stories" },
   { href: "/admin/refunds", label: "Refunds" },
   { href: "/admin/publications", label: "Publications" },
+  { href: "/admin/promos", label: "Promo codes" },
   { href: "/admin/rules", label: "Rules" },
   { href: "/admin/audit", label: "Audit log" },
 ];
@@ -16,11 +19,15 @@ const CLIENT_LINKS = [
   { href: "/home", label: "Home" },
   { href: "/publications", label: "Publications" },
   { href: "/stories", label: "My stories" },
+  { href: "/rewards", label: "Rewards" },
   { href: "/transactions", label: "Transactions" },
 ];
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const { supabase, profile } = await requireUser();
+  // Every action refreshes this layout, so its emails go out right after it has
+  // answered. Emails that failed before get their next try here too.
+  after(() => runBackgroundWork());
   const isAdmin = profile.role === "admin";
   const links = isAdmin ? ADMIN_LINKS : CLIENT_LINKS;
 

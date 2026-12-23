@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { AmountRow } from "@/components/amount-row";
 import { EmptyBox } from "@/components/empty-box";
+import { Notice } from "@/components/form";
 import { TextLink } from "@/components/text-link";
 import { requireAdmin } from "@/lib/auth";
 import { formatDateTime } from "@/lib/dates";
+import { mailSettings } from "@/lib/email/send";
 import { formatAed } from "@/lib/money";
 import { createServiceClient } from "@/lib/supabase/service";
 import { TRANSACTION_TYPES } from "@/lib/transactions";
@@ -16,7 +18,7 @@ export default async function OverviewPage() {
   const expired = await createServiceClient()?.rpc("expire_credit");
   if (expired?.error) console.error("Could not expire credit", expired.error.message);
 
-  const [overview, low, latest, todo, settings] = await Promise.all([
+  const [overview, low, latest, todo, settings, giveaways, emails] = await Promise.all([
     supabase.rpc("admin_overview").single(),
     supabase.rpc("clients_running_low"),
     supabase
@@ -26,10 +28,14 @@ export default async function OverviewPage() {
       .limit(8),
     supabase.rpc("stories_needing_action"),
     supabase.from("settings").select("low_balance_fils").single(),
+    supabase.rpc("admin_giveaways").single(),
+    supabase.rpc("email_health").single(),
   ]);
-  for (const { error } of [overview, low, latest, todo, settings])
+  for (const { error } of [overview, low, latest, todo, settings, giveaways, emails])
     if (error) throw new Error(`Could not load overview: ${error.message}`);
   const o = overview.data!;
+  const given = giveaways.data!;
+  const emailProblem = describeEmailProblem(emails.data!);
   const owed = o.owed_paid_fils + o.owed_bonus_fils;
   const lowCount = low.data![0]?.total_count ?? 0;
   const actions = todo.data!.length;
@@ -69,6 +75,8 @@ export default async function OverviewPage() {
         </p>
       )}
 
+      {emailProblem && <Notice tone="warning">{emailProblem}</Notice>}
+
       <section className="bg-black-area p-6 text-paper sm:p-10">
         <h2 className="font-sans text-base font-semibold tracking-normal">Unused credit we still owe in services</h2>
         <p className="mt-4 font-heading text-5xl font-semibold tracking-tight break-words sm:text-7xl">
@@ -102,15 +110,23 @@ export default async function OverviewPage() {
         </section>
         <section>
           <h2 className="text-2xl">Given away</h2>
-          <p className="mt-2 text-muted">Discounts count once a story is live.</p>
+          <p className="mt-2 text-muted">Discounts and free features count once a story is live.</p>
           <dl className="mt-6">
             <AmountRow label="Bonus with top-ups" value={formatAed(o.loaded_bonus_fils)} />
             <AmountRow label="Bonus credit added by you" value={formatAed(o.added_fils)} />
-            <AmountRow label="Discounts on live stories" value={formatAed(o.discounts_fils)} />
+            <AmountRow label="Discounts for several stories" value={formatAed(given.volume_discounts_fils)} />
+            <AmountRow label="Promo code discounts" value={formatAed(given.promo_discounts_fils)} />
+            <AmountRow label={`Free features (${given.free_features})`} value={formatAed(given.free_features_fils)} />
             <AmountRow
               strong
               label="Together"
-              value={formatAed(o.loaded_bonus_fils + o.added_fils + o.discounts_fils)}
+              value={formatAed(
+                o.loaded_bonus_fils +
+                  o.added_fils +
+                  given.volume_discounts_fils +
+                  given.promo_discounts_fils +
+                  given.free_features_fils,
+              )}
             />
           </dl>
         </section>
@@ -170,4 +186,18 @@ export default async function OverviewPage() {
       )}
     </div>
   );
+}
+
+function describeEmailProblem(health: {
+  waiting: number;
+  not_sent: number;
+  connection_error: string | null;
+}): string | null {
+  if (!mailSettings())
+    return "No emails are sent yet. Add SMTP_USER and SMTP_APP_PASSWORD in Vercel. Everything else works.";
+  if (health.connection_error)
+    return `We can't reach Gmail, so ${health.waiting} ${health.waiting === 1 ? "email is" : "emails are"} waiting. We keep trying. Check the Gmail address and app password in Vercel. Gmail says: ${health.connection_error}`;
+  if (health.not_sent)
+    return `${health.not_sent} ${health.not_sent === 1 ? "email" : "emails"} could not be sent in the last 7 days. The client still sees everything in the app.`;
+  return null;
 }

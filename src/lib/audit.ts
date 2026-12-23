@@ -1,3 +1,4 @@
+import { formatDateTime } from "./dates";
 import { formatAed, formatPercent } from "./money";
 import { STATUS_LABELS, TIERS } from "./stories";
 import type { AuditAction, Json } from "./supabase/types";
@@ -15,7 +16,10 @@ export const AUDIT_ACTIONS: Record<AuditAction, string> = {
   cash_refund_failed: "Cash refund failed",
   publication_added: "Added a publication",
   publication_changed: "Changed a publication",
-  rules_changed: "Changed the money rules",
+  rules_changed: "Changed the rules",
+  promo_added: "Added a promo code",
+  promo_changed: "Changed a promo code",
+  nudge_changed: "Changed a reminder",
 };
 
 export const isAuditAction = (value: unknown): value is AuditAction =>
@@ -31,7 +35,7 @@ const LABELS: Record<string, string> = {
   price_fils: "Price",
   live_url: "Live link",
   tier: "Type",
-  is_active: "Shown to clients",
+  is_active: "Open to clients",
   turnaround_days: "Usual days",
   bonus_1_from_fils: "First bonus level starts at",
   bonus_1_bps: "First bonus level",
@@ -48,6 +52,25 @@ const LABELS: Record<string, string> = {
   expiry_warning_days: "Expiry warning days",
   returned_credit_days: "Extra days for returned credit",
   low_balance_fils: "Low balance level",
+  silver_from_fils: "Silver starts at",
+  silver_free_digital_features: "Free digital features with Silver",
+  gold_from_fils: "Gold starts at",
+  gold_free_digital_features: "Free digital features with Gold",
+  platinum_from_fils: "Platinum starts at",
+  platinum_free_business_features: "Free business features with Platinum",
+  free_digital_max_fils: "Highest price of a free digital feature",
+  free_business_max_fils: "Highest price of a free business feature",
+  tier_nudge_fils: "Reminder when this close to a tier",
+  offer_ending_hours: "Offer reminder, hours before the end",
+  percent_bps: "Percent off",
+  starts_at: "Starts",
+  ends_at: "Ends",
+  max_uses: "Total uses",
+  max_uses_per_client: "Uses per client",
+  is_offer: "Shown as an offer",
+  free_feature_tier: "Free feature from",
+  is_on: "Sent to clients",
+  body: "Message",
 };
 
 const WORDS: Record<string, string> = {
@@ -63,6 +86,7 @@ function show(key: string, value: Json | undefined): string | null {
   if (typeof value === "number" && key.endsWith("_fils")) return formatAed(value);
   if (typeof value === "number" && key.endsWith("_bps")) return formatPercent(value);
   if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (typeof value === "string" && key.endsWith("_at")) return formatDateTime(value);
   if (Array.isArray(value)) return value.join(", ");
   if (key === "status" || key === "tier") return WORDS[String(value)] ?? String(value);
   return String(value);

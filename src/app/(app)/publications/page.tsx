@@ -13,9 +13,9 @@ const text = (value: string | string[] | undefined) =>
   typeof value === "string" ? value.trim().slice(0, 200) : "";
 
 export default async function PublicationsPage({ searchParams }: PageProps<"/publications">) {
-  const { supabase } = await requireClient();
+  const { supabase, profile } = await requireClient();
   const [{ wallet, terms, publications }, params] = await Promise.all([
-    getStoryOptions(supabase),
+    getStoryOptions(supabase, profile.company.id),
     searchParams,
   ]);
 

@@ -6,6 +6,8 @@ export type Story = Tables["stories"]["Row"];
 export type Publication = Tables["publications"]["Row"];
 export type StoryTerms = Database["public"]["Functions"]["my_story_terms"]["Returns"][number];
 
+export type PromoCheck = { code: string; bps: number; problem: string | null };
+
 export const TIERS: Record<PublicationTier, string> = {
   tier_1: "Tier 1 national",
   business: "Business or trade",
@@ -45,55 +47,79 @@ export function discountWhy(discountBps: number, rules: MoneyRules): string {
   return `${formatPercent(discountBps)} off because you requested ${rules.volume_discount_from_placement} or more stories in ${rules.volume_discount_window_days} days`;
 }
 
+/** For a price list: "Discount (10%, code EID10)". */
+export function discountLabel(
+  story: Pick<Story, "discount_bps" | "discount_reason" | "promo_code">,
+): string {
+  const why = story.discount_reason === "promo" ? `code ${story.promo_code}` : "for requesting several stories";
+  return `Discount (${formatPercent(story.discount_bps ?? 0)}, ${why})`;
+}
+
+/**
+ * Only the better discount counts, never both. With the same discount the code
+ * stays unused. The database decides the same way (request_story).
+ */
+export function betterDiscount(volumeBps: number, promoBps: number) {
+  return promoBps > volumeBps
+    ? { bps: promoBps, usesPromo: true }
+    : { bps: volumeBps, usesPromo: false };
+}
+
 /** One plain line for the client about what happens next. */
 export function whatHappensNext(story: Story): string {
   const outlet = story.publication_name ?? "the publication";
   const amount = formatAed(story.charge_fils ?? 0);
+  const isFree = story.free_feature_tier !== null;
   switch (story.status) {
     case "draft":
       return "This is a draft. Nothing is on hold. Finish it when you're ready.";
     case "requested":
-      return `We're preparing your story for ${outlet}. You can still cancel. No credit is taken until your story is live.`;
+      return `We're preparing your story for ${outlet}. You can still cancel. ${isFree ? "It's a free feature, so it costs 0 AED." : "No credit is taken until your story is live."}`;
     case "pitching":
       return `We're talking to ${outlet}. It usually takes about ${story.turnaround_days} days from your request.`;
     case "secured":
-      return `${outlet} has agreed to run your story. We'll add the link here when it's live. You are charged only then.`;
+      return `${outlet} has agreed to run your story. We'll add the link here when it's live. ${isFree ? "It's a free feature, so it costs 0 AED." : "You are charged only then."}`;
     case "live":
+      if (isFree) return "Your story is live. It was a free feature, so nothing was charged.";
       return `Your story is live. ${amount} was charged.${
         story.refunded_fils ? ` ${formatAed(story.refunded_fils)} of it was refunded to your balance.` : ""
       }`;
-    case "cancelled":
-      if (story.ended_by === "client")
-        return `You cancelled this request. The full ${amount} went back to your balance.`;
-      if (story.ended_by === "agency")
-        return `The agency cancelled this request. The full ${amount} went back to your balance.`;
-      return `${outlet} didn't publish this story. The full ${amount} went back to your balance.${
+    case "cancelled": {
+      const returned = isFree
+        ? "You can use your free feature again."
+        : `The full ${amount} went back to your balance.`;
+      if (story.ended_by === "client") return `You cancelled this request. ${returned}`;
+      if (story.ended_by === "agency") return `The agency cancelled this request. ${returned}`;
+      return `${outlet} didn't publish this story. ${returned}${
         story.next_choice ? "" : " Choose what to do next below."
       }`;
+    }
   }
 }
 
 export function notificationText(
-  kind: NotificationKind,
+  kind: Exclude<NotificationKind, "nudge">,
   outlet: string,
   amountFils: number | null,
+  isFree = false,
 ): { title: string; text: string } {
   const amount = formatAed(amountFils ?? 0);
+  const returned = isFree ? "You can use your free feature again." : `${amount} went back to your balance.`;
   switch (kind) {
     case "requested":
-      return { title: "Story requested", text: `${amount} is on hold for ${outlet}. It hasn't been charged.` };
+      return { title: "Story requested", text: isFree ? `We'll pitch your free feature to ${outlet}. It costs 0 AED.` : `${amount} is on hold for ${outlet}. It hasn't been charged.` };
     case "pitching":
       return { title: "We started pitching", text: `We're talking to ${outlet} about your story.` };
     case "secured":
       return { title: "Story secured", text: `${outlet} has agreed to run your story. Nothing is charged until it's live.` };
     case "live":
-      return { title: "Your story is live", text: `${outlet} published your story. ${amount} was charged.` };
+      return { title: "Your story is live", text: `${outlet} published your story. ${isFree ? "It was a free feature, so nothing was charged." : `${amount} was charged.`}` };
     case "cancelled_by_client":
-      return { title: "Request cancelled", text: `${amount} for ${outlet} went back to your balance.` };
+      return { title: "Request cancelled", text: `You cancelled your request for ${outlet}. ${returned}` };
     case "cancelled_by_agency":
-      return { title: "The agency cancelled a request", text: `${amount} for ${outlet} went back to your balance.` };
+      return { title: "The agency cancelled a request", text: `Your request for ${outlet} was cancelled. ${returned}` };
     case "not_published":
-      return { title: "Story not published", text: `${outlet} didn't publish your story. ${amount} went back to your balance. Choose what to do next.` };
+      return { title: "Story not published", text: `${outlet} didn't publish your story. ${returned} Choose what to do next.` };
     case "refund_handled":
       return { title: "Refund request answered", text: `The agency answered your refund request for ${outlet}.` };
     case "logged_hold":
@@ -150,6 +176,19 @@ const PROBLEMS: Record<string, string> = {
   nothing_changed: "Nothing is different, so there is nothing to save.",
   rules_changed_meanwhile: "Someone else just changed the rules. Please reload the page and try again.",
   invalid_rules: "These rules don't fit together. Please check the numbers.",
+  free_feature_unavailable: "You have no free feature ready for this publication. Please untick it and try again.",
+  promo_not_found: "We don't know this code. Please check the spelling.",
+  promo_not_started: "This code doesn't work yet. Please try again when the offer starts.",
+  promo_ended: "This code has ended.",
+  promo_used_up: "This code has been used up.",
+  promo_used_by_you: "You have already used this code as often as allowed.",
+  code_taken: "There is already a promo code with this name.",
+  code_is_fixed: "The code itself can't be changed. Please make a new one.",
+  promo_already_over: "This end time has already passed.",
+  promo_too_high: "This is above the highest discount allowed in Rules.",
+  invalid_promo: "Something in this promo code isn't right. Please check every field.",
+  unknown_word: "There is a word between { and } that can't be filled in here.",
+  invalid_nudge: "Please check the title and message.",
   story_not_found: "We can't find that story.",
 };
 

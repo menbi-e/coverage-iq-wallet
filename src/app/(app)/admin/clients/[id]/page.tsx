@@ -10,6 +10,7 @@ import { TransactionList } from "@/components/transaction-list";
 import { requireAdmin } from "@/lib/auth";
 import { getClientCredit } from "@/lib/client-credit";
 import { formatDate } from "@/lib/dates";
+import { readyFeatures, REWARD_TIERS, rewardProgress } from "@/lib/rewards";
 import { formatAed, receiptName } from "@/lib/money";
 import { queryOwnStories, toListItem } from "@/lib/own-stories";
 import { queryTransactions } from "@/lib/transactions-query";
@@ -25,7 +26,7 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/a
   if (!isUuid(id)) notFound();
   const page = readPage(pageText);
 
-  const [company, credit, stories, transactions, live] = await Promise.all([
+  const [company, credit, stories, transactions, rewards] = await Promise.all([
     supabase
       .from("profiles")
       .select("full_name, email, created_at, company:companies!inner(name)")
@@ -36,17 +37,18 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/a
     getClientCredit(supabase, id),
     queryOwnStories(supabase, id).limit(10),
     queryTransactions(supabase, id).range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1),
-    supabase.from("stories").select("charge_fils, refunded_fils").eq("company_id", id).eq("status", "live"),
+    supabase.rpc("client_rewards", { p_company_id: id }),
   ]);
   if (company.error) throw new Error(`Could not load client: ${company.error.message}`);
   if (!company.data) notFound();
   if (stories.error) throw new Error(`Could not load stories: ${stories.error.message}`);
-  if (live.error) throw new Error(`Could not load stories: ${live.error.message}`);
+  if (rewards.error) throw new Error(`Could not load rewards: ${rewards.error.message}`);
   // PGRST103: a page after the last one.
   if (transactions.error && transactions.error.code !== "PGRST103")
     throw new Error(`Could not load transactions: ${transactions.error.message}`);
   const client = company.data;
-  const spent = live.data.reduce((sum, story) => sum + (story.charge_fils ?? 0) - story.refunded_fils, 0);
+  const { spent, current } = rewardProgress(rewards.data);
+  const free = readyFeatures(rewards.data);
   const history = transactions.data ?? [];
 
   return (
@@ -85,7 +87,10 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/a
           <div className="bg-paper p-6">
             <dt className="font-semibold">Spent on live stories</dt>
             <dd className="mt-3 font-heading text-3xl font-semibold break-words">{formatAed(spent)}</dd>
-            <dd className="mt-2 text-sm text-muted">After refunds</dd>
+            <dd className="mt-2 text-sm text-muted">
+              After refunds. {current ? `${REWARD_TIERS[current.tier]} tier` : "No tier yet"}
+              {free.length > 0 && `, ${free.map(({ name }) => name).join(" and ")} to use`}.
+            </dd>
           </div>
         </dl>
       </section>

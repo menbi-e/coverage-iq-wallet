@@ -6,7 +6,7 @@ import { statusLabel, type Story } from "@/lib/stories";
 export type StoryListItem = Pick<
   Story,
   "id" | "title" | "status" | "ended_by" | "publication_name" | "charge_fils"
-> & { date: string; companyName?: string };
+> & { date: string; companyName?: string; isPriority?: boolean };
 
 export function StoryList({ stories, basePath }: { stories: StoryListItem[]; basePath: string }) {
   return (
@@ -23,17 +23,28 @@ export function StoryList({ stories, basePath }: { stories: StoryListItem[]; bas
                 {[story.companyName, story.publication_name].filter(Boolean).join(", ")}
               </span>
               <span className="block text-sm text-muted">{formatDate(story.date)}</span>
+              {story.isPriority && <PriorityTag />}
             </span>
             <span className="shrink-0 text-right">
               <StatusTag story={story} />
               {story.charge_fils !== null && (
-                <span className="mt-2 block text-sm text-muted">{formatAed(story.charge_fils)}</span>
+                <span className="mt-2 block text-sm text-muted">
+                  {story.charge_fils === 0 ? "Free feature" : formatAed(story.charge_fils)}
+                </span>
               )}
             </span>
           </Link>
         </li>
       ))}
     </ul>
+  );
+}
+
+export function PriorityTag() {
+  return (
+    <span className="mt-2 inline-block border border-accent px-2 py-1 text-sm font-semibold text-accent">
+      Priority pitching
+    </span>
   );
 }
 

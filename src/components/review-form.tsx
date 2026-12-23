@@ -25,10 +25,12 @@ const Errors = createContext<Record<string, string>>({});
 export function ReviewForm({
   action,
   submitLabel = "Check before saving",
+  submitVariant,
   children,
 }: {
   action: (state: FormState, formData: FormData) => Promise<FormState>;
   submitLabel?: string;
+  submitVariant?: "primary" | "outline";
   children: ReactNode;
 }) {
   const [state, dispatch, pending] = useActionState(action, {});
@@ -55,7 +57,7 @@ export function ReviewForm({
           {state.error && <Notice tone="error">{state.error}</Notice>}
           {state.fieldErrors && <Notice tone="error">Please check the marked fields.</Notice>}
           {!review && (
-            <Button type="submit" disabled={pending} className="w-full">
+            <Button type="submit" variant={submitVariant} disabled={pending} className="w-full">
               {pending ? "Checking..." : submitLabel}
             </Button>
           )}

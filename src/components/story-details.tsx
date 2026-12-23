@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { AmountRow } from "@/components/amount-row";
-import { formatAed, formatPercent } from "@/lib/money";
-import { INCLUDED_ITEMS, type Story } from "@/lib/stories";
+import { formatAed } from "@/lib/money";
+import { REWARD_TIERS } from "@/lib/rewards";
+import { discountLabel, INCLUDED_ITEMS, type Story } from "@/lib/stories";
 
 const MONEY_LABEL = { live: "Charged", cancelled: "Returned in full" } as const;
 
@@ -27,8 +28,14 @@ export function StoryDetails({ story }: { story: Story }) {
             <AmountRow label={story.publication_name ?? "Price"} value={formatAed(story.price_fils)} />
             {Boolean(story.discount_fils) && (
               <AmountRow
-                label={`Discount (${formatPercent(story.discount_bps ?? 0)}, for requesting several stories)`}
+                label={discountLabel(story)}
                 value={`- ${formatAed(story.discount_fils ?? 0)}`}
+              />
+            )}
+            {story.free_feature_tier && (
+              <AmountRow
+                label={`Free feature (${REWARD_TIERS[story.free_feature_tier]})`}
+                value={`- ${formatAed(story.price_fils)}`}
               />
             )}
             <AmountRow strong label={moneyLabel} value={formatAed(story.charge_fils ?? 0)} />

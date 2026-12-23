@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireClient } from "@/lib/auth";
-import { getStoryOptions } from "@/lib/story-options";
+import { checkPromo, getStoryOptions } from "@/lib/story-options";
 import { isUuid } from "@/lib/uuid";
 import { StoryForm } from "./story-form";
 
@@ -10,11 +10,12 @@ export const metadata: Metadata = { title: "Request a story" };
 
 /**
  * ?publication= starts a new request, ?draft= finishes a draft, and ?from=
- * copies a story that the outlet didn't publish.
+ * copies a story that the outlet didn't publish. ?code= fills in a promo code, and
+ * ?free=1 ticks the free feature.
  */
 export default async function NewStoryPage({ searchParams }: PageProps<"/stories/new">) {
   const { supabase, profile } = await requireClient();
-  const [options, params] = await Promise.all([getStoryOptions(supabase), searchParams]);
+  const [options, params] = await Promise.all([getStoryOptions(supabase, profile.company.id), searchParams]);
 
   const sourceId = params.draft ?? params.from;
   let source = null;
@@ -32,6 +33,8 @@ export default async function NewStoryPage({ searchParams }: PageProps<"/stories
     source = data;
   }
   const draft = params.draft ? source : null;
+  const typedCode = source?.promo_code ?? params.code;
+  const promo = typeof typedCode === "string" && typedCode ? await checkPromo(supabase, typedCode) : null;
   const wanted = draft?.publication_id ?? params.publication;
 
   return (
@@ -43,12 +46,14 @@ export default async function NewStoryPage({ searchParams }: PageProps<"/stories
         {...options}
         storyId={draft?.id ?? randomUUID()}
         replacesStoryId={draft ? draft.replaces_story_id : (source?.id ?? null)}
+        promo={promo}
         start={{
           publicationId: options.publications.some(({ id }) => id === wanted) ? String(wanted) : "",
           title: source?.title ?? "",
           description: source?.description ?? "",
           filesUrl: source?.files_url ?? "",
           includedItem: source?.included_item ?? "",
+          useFree: params.free === "1",
         }}
       />
     </div>

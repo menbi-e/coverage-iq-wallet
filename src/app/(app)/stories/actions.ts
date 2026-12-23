@@ -4,7 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireClient } from "@/lib/auth";
 import { checkLink, collectErrors, readText, type FormState } from "@/lib/form";
-import { storyProblem } from "@/lib/stories";
+import { formatAed } from "@/lib/money";
+import { storyProblem, type PromoCheck } from "@/lib/stories";
+import { checkPromo } from "@/lib/story-options";
 import { createServiceClient } from "@/lib/supabase/service";
 import { isUuid } from "@/lib/uuid";
 
@@ -53,11 +55,19 @@ export async function requestStory(_: FormState, formData: FormData): Promise<Fo
     p_included_item: included === "press_release" || included === "bio" ? included : null,
     p_replaces_story_id: replacesId || null,
     p_expected_charge_fils: Number(readText(formData, "expected_charge")) || 0,
+    p_promo_code: readText(formData, "promo_code") || null,
+    p_use_free_feature: readText(formData, "use_free_feature") === "yes",
   });
   // Also after an error, so the page shows the newest price.
   revalidatePath("/", "layout");
   if (error) return { error: storyProblem(error.message) };
   redirect(`/stories/${story.id}`);
+}
+
+/** For the Apply button. Using a code happens only when the request is sent. */
+export async function applyPromo(code: string): Promise<PromoCheck> {
+  const { supabase } = await requireClient();
+  return checkPromo(supabase, String(code));
 }
 
 type ClientAction = "cancel_story" | "delete_draft" | "keep_credit" | "refund";
@@ -92,6 +102,41 @@ export async function keepCredit(_: FormState, formData: FormData): Promise<Form
   return runClientAction("keep_credit", formData);
 }
 
+/** Two steps, so the client sees first which bonus they would lose. */
 export async function askForRefund(_: FormState, formData: FormData): Promise<FormState> {
+  const { supabase } = await requireClient();
+  const storyId = readText(formData, "story_id");
+  if (!isUuid(storyId)) return { error: BROKEN };
+  const { data, error } = await supabase.rpc("my_refund_preview", { p_story_id: storyId }).single();
+  if (error) return { error: BROKEN };
+  if (data.paid_fils === 0)
+    return { error: "There is no unused paid credit left to refund for this story." };
+
+  const expected = `${data.paid_fils} ${data.bonus_fils}`;
+  // Also shown again when the amounts changed after the first look.
+  if (readText(formData, "step") !== "confirm" || readText(formData, "expected") !== expected)
+    return {
+      review: {
+        title: "Before you ask",
+        lines: [
+          ["Credit you give back", formatAed(data.paid_fils)],
+          ["VAT you get back", formatAed(data.vat_fils)],
+          ["Back to your card", formatAed(data.paid_fils + data.vat_fils)],
+          ["Bonus you lose", data.bonus_fils ? formatAed(data.bonus_fils) : "None"],
+        ],
+        warnings: [
+          ...(data.bonus_fils
+            ? [
+                `If the agency approves, your ${formatAed(data.bonus_fils)} of unused bonus from that top-up will be removed. You can't get it back.`,
+              ]
+            : []),
+          "These are the amounts now. Your credit stays in your wallet until the agency answers.",
+        ],
+        confirm: data.bonus_fils
+          ? `Ask, and lose ${formatAed(data.bonus_fils)} bonus`
+          : "Ask for a refund",
+        expected,
+      },
+    };
   return runClientAction("refund", formData);
 }

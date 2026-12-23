@@ -1,7 +1,7 @@
 import { formatAed, formatPercent, parseAed, quoteTopup, type MoneyRules } from "./money";
 import { quoteStory } from "./stories";
 
-type Unit = "aed" | "percent" | "count" | "days" | "months";
+type Unit = "aed" | "percent" | "count" | "hours" | "days" | "months";
 
 /** Every rule an admin can change here, in the order of the page. */
 export const RULE_GROUPS: {
@@ -36,16 +36,39 @@ export const RULE_GROUPS: {
     ],
   },
   {
-    title: "Expiry and warnings",
-    note: "The expiry and low balance warnings apply to everyone right away. They don't change any credit.",
+    title: "Expiry",
     rules: [
       { key: "credit_valid_months", label: "New credit is valid for (months)", unit: "months" },
       { key: "returned_credit_days", label: "Extra days when expired credit comes back", unit: "days" },
-      { key: "expiry_warning_days", label: "Warn this many days before expiry", unit: "days" },
-      { key: "low_balance_fils", label: "Low balance warning under (AED)", unit: "aed" },
+    ],
+  },
+  {
+    title: "Tiers and free features",
+    note: "These apply to everyone right away. Free features that were used are never taken back.",
+    rules: [
+      { key: "silver_from_fils", label: "Silver starts at (AED)", unit: "aed" },
+      { key: "silver_free_digital_features", label: "Free digital features with Silver", unit: "count" },
+      { key: "gold_from_fils", label: "Gold starts at (AED)", unit: "aed" },
+      { key: "gold_free_digital_features", label: "More free digital features with Gold", unit: "count" },
+      { key: "platinum_from_fils", label: "Platinum starts at (AED)", unit: "aed" },
+      { key: "platinum_free_business_features", label: "Free business features with Platinum", unit: "count" },
+      { key: "free_digital_max_fils", label: "Free digital feature: price up to (AED)", unit: "aed" },
+      { key: "free_business_max_fils", label: "Free business feature: price up to (AED)", unit: "aed" },
+    ],
+  },
+  {
+    title: "When to remind clients",
+    note: "These apply to everyone right away. They don't change any credit.",
+    rules: [
+      { key: "tier_nudge_fils", label: "Close to a tier: this much missing or less (AED)", unit: "aed" },
+      { key: "low_balance_fils", label: "Low balance: under (AED)", unit: "aed" },
+      { key: "expiry_warning_days", label: "Credit expiring: this many days before", unit: "days" },
+      { key: "offer_ending_hours", label: "Offer ending: this many hours before", unit: "hours" },
     ],
   },
 ];
+
+const TIER_KEYS = RULE_GROUPS.find(({ title }) => title.startsWith("Tiers"))!.rules.map(({ key }) => key);
 
 const RULES = RULE_GROUPS.flatMap((group) => group.rules);
 
@@ -90,6 +113,21 @@ export function readRules(read: (name: string) => string, current: MoneyRules) {
   range("credit_valid_months", 1, 60, "months");
   range("returned_credit_days", 1, 365, "days");
   range("expiry_warning_days", 0, 365, "days");
+  for (const key of [
+    "silver_free_digital_features",
+    "gold_free_digital_features",
+    "platinum_free_business_features",
+  ] as const)
+    range(key, 0, 10, "count");
+  range("offer_ending_hours", 1, 336, "hours");
+  for (const key of ["silver_from_fils", "free_digital_max_fils", "free_business_max_fils"] as const)
+    check(key, next[key] > 0, "Please enter more than 0.");
+  check("gold_from_fils", next.gold_from_fils > next.silver_from_fils, "Gold must start higher than Silver.");
+  check(
+    "platinum_from_fils",
+    next.platinum_from_fils > next.gold_from_fils,
+    "Platinum must start higher than Gold.",
+  );
   check("bonus_1_from_fils", next.bonus_1_from_fils > 0, "Please enter more than 0.");
   check("topup_min_fils", next.topup_min_fils > 0, "Please enter more than 0.");
   check(
@@ -170,6 +208,10 @@ export function previewRules(old: MoneyRules, next: MoneyRules) {
   if (small.length && next.first_topup_min_fils !== old.first_topup_min_fils)
     warnings.push(
       `New clients won't see the ${small.map(formatAed).join(" or ")} package, because it is under the smallest first top-up.`,
+    );
+  if (TIER_KEYS.some((key) => next[key] !== old[key]))
+    warnings.push(
+      "Tier changes count for every client right away. Some may gain or lose a tier or an unused free feature.",
     );
   return { lines, warnings: warnings.filter((warning) => warning !== null) };
 }

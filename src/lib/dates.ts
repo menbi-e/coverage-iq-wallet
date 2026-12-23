@@ -17,3 +17,15 @@ export function dubaiDayStart(day: string, addDays = 0): string | null {
   // Dubai is always 4 hours ahead of UTC.
   return new Date(utc.getTime() + (addDays * 24 - 4) * 3_600_000).toISOString();
 }
+
+/** For a date and time box, in Dubai time: "2026-12-23T18:00". */
+export const toDubaiInput = (iso: string) =>
+  new Date(Date.parse(iso) + 4 * 3_600_000).toISOString().slice(0, 16);
+
+/** The other way around. Null if it isn't a real date and time. */
+export function fromDubaiInput(text: string): string | null {
+  const day = /^(\d{4}-\d{2}-\d{2})T([01]\d|2[0-3]):([0-5]\d)$/.exec(text);
+  const start = day && dubaiDayStart(day[1]);
+  if (!start) return null;
+  return new Date(Date.parse(start) + (Number(day[2]) * 60 + Number(day[3])) * 60_000).toISOString();
+}

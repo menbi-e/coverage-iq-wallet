@@ -35,6 +35,16 @@ PR clients load AED credit, request media placements, and are charged only when 
 - The Stripe webhook needs these events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `refund.created`, `refund.updated`, `refund.failed`.
 - Always refund from the app. A refund made inside Stripe doesn't change the wallet.
 
+## How rewards, offers and emails work
+
+- They are in `supabase/migrations/20261225120000_rewards_offers_emails.sql`. Tiers and free features are counted from the live stories every time, so a refund lowers a tier by itself. Nothing is stored that could be out of date.
+- Free features cost 0, have no transactions, and don't count towards a tier or the discount for several stories.
+- A promo code counts as used while its story is requested, pitching, secured or live. The better of the code and the discount for several stories applies, never both.
+- Reminders have one source, `private.current_nudges`. The app, the notifications and the emails all use it, so an amount is always the one of now.
+- Emails wait in the `emails` table and are sent through Gmail after a page or action has answered. A failed one is tried again up to 6 times. If the connection breaks at the last moment, the email may have arrived, so it isn't sent again.
+- Vercel also calls `/api/emails` once a day (`vercel.json`), at about 10:00 in Dubai, for reminders and retries on quiet days.
+- Without `SMTP_USER` and `SMTP_APP_PASSWORD` no emails are sent and everything else works. Emails that waited too long are dropped: 14 days for receipts and refunds, 3 days for the rest.
+
 ## Make someone an admin
 
 They sign up first. Then run `supabase/make-admin.sql` in the Supabase SQL Editor with their email.
