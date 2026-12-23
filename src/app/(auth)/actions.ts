@@ -1,0 +1,123 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { authErrorMessage, NOT_CONNECTED } from "@/lib/auth-errors";
+import {
+  checkEmail,
+  checkName,
+  checkNewPassword,
+  collectErrors,
+  readPassword,
+  readText,
+  type FormState,
+} from "@/lib/form";
+import { createClient } from "@/lib/supabase/server";
+
+/** Where email links come back to. Supabase only accepts addresses you allow. */
+async function confirmUrl(next: "/home" | "/set-password") {
+  const origin = (await headers()).get("origin") ?? "";
+  return `${origin}/auth/confirm?next=${next}`;
+}
+
+export async function signUp(_: FormState, formData: FormData): Promise<FormState> {
+  const values = {
+    full_name: readText(formData, "full_name"),
+    company_name: readText(formData, "company_name"),
+    email: readText(formData, "email"),
+  };
+  const password = readPassword(formData);
+
+  const fieldErrors = collectErrors({
+    full_name: checkName(values.full_name, "full name"),
+    company_name: checkName(values.company_name, "company name"),
+    email: checkEmail(values.email),
+    password: checkNewPassword(password),
+  });
+  if (fieldErrors) return { fieldErrors, values };
+
+  const supabase = await createClient();
+  if (!supabase) return { error: NOT_CONNECTED, values };
+
+  const { data, error } = await supabase.auth.signUp({
+    email: values.email,
+    password,
+    options: {
+      data: { full_name: values.full_name, company_name: values.company_name },
+      emailRedirectTo: await confirmUrl("/home"),
+    },
+  });
+  if (error) return { error: authErrorMessage(error), values };
+
+  // There is a session straight away only if email confirmation is turned off.
+  redirect(data.session ? "/home" : "/signup/check-email");
+}
+
+export async function logIn(_: FormState, formData: FormData): Promise<FormState> {
+  const values = { email: readText(formData, "email") };
+  const password = readPassword(formData);
+
+  const fieldErrors = collectErrors({
+    email: checkEmail(values.email),
+    password: password ? undefined : "Please enter your password.",
+  });
+  if (fieldErrors) return { fieldErrors, values };
+
+  const supabase = await createClient();
+  if (!supabase) return { error: NOT_CONNECTED, values };
+
+  const { error } = await supabase.auth.signInWithPassword({
+    email: values.email,
+    password,
+  });
+  if (error) return { error: authErrorMessage(error), values };
+
+  // Admins are sent on to /admin from there.
+  redirect("/home");
+}
+
+export async function sendResetLink(_: FormState, formData: FormData): Promise<FormState> {
+  const values = { email: readText(formData, "email") };
+  const fieldErrors = collectErrors({ email: checkEmail(values.email) });
+  if (fieldErrors) return { fieldErrors, values };
+
+  const supabase = await createClient();
+  if (!supabase) return { error: NOT_CONNECTED, values };
+
+  const { error } = await supabase.auth.resetPasswordForEmail(values.email, {
+    redirectTo: await confirmUrl("/set-password"),
+  });
+  if (error) return { error: authErrorMessage(error), values };
+
+  // Same answer whether or not the account exists, so nobody can test emails.
+  return {
+    success:
+      "If there is an account with this email, a reset link is on its way. Check your spam folder too.",
+    values,
+  };
+}
+
+export async function setPassword(_: FormState, formData: FormData): Promise<FormState> {
+  const password = readPassword(formData);
+  const fieldErrors = collectErrors({ password: checkNewPassword(password) });
+  if (fieldErrors) return { fieldErrors };
+
+  const supabase = await createClient();
+  if (!supabase) return { error: NOT_CONNECTED };
+
+  const { data } = await supabase.auth.getClaims();
+  if (!data?.claims) redirect("/forgot-password?problem=link");
+
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) return { error: authErrorMessage(error) };
+  redirect("/home");
+}
+
+export async function logOut() {
+  const supabase = await createClient();
+  // Only this device. Other devices stay logged in.
+  await supabase?.auth.signOut({ scope: "local" });
+  revalidatePath("/", "layout");
+  redirect("/login");
+}
