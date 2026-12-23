@@ -10,6 +10,77 @@ export type TransactionType =
   | "refund"
   | "expire";
 
+export type PublicationTier = "tier_1" | "business" | "digital";
+
+export type StoryStatus =
+  | "draft"
+  | "requested"
+  | "pitching"
+  | "secured"
+  | "live"
+  | "cancelled";
+
+export type IncludedItem = "press_release" | "bio";
+
+export type StoryEndedBy = "client" | "agency" | "outlet";
+
+export type NotificationKind =
+  | "requested"
+  | "pitching"
+  | "secured"
+  | "live"
+  | "cancelled_by_client"
+  | "cancelled_by_agency"
+  | "not_published"
+  | "refund_handled";
+
+type PublicationRow = {
+  id: string;
+  name: string;
+  tier: PublicationTier;
+  price_fils: number;
+  turnaround_days: number;
+  audience: string;
+  sectors: string[];
+  markets: string[];
+  languages: string[];
+  is_active: boolean;
+  created_at: string;
+};
+
+type StoryRow = {
+  id: string;
+  company_id: string;
+  created_by: string;
+  publication_id: string;
+  title: string;
+  description: string;
+  files_url: string | null;
+  included_item: IncludedItem | null;
+  status: StoryStatus;
+  // Empty while the story is a draft.
+  publication_name: string | null;
+  publication_tier: PublicationTier | null;
+  turnaround_days: number | null;
+  price_fils: number | null;
+  discount_bps: number | null;
+  discount_fils: number | null;
+  discount_reason: "volume" | null;
+  charge_fils: number | null;
+  hold_id: string | null;
+  live_url: string | null;
+  ended_by: StoryEndedBy | null;
+  end_reason: string | null;
+  next_choice: "another_outlet" | "keep_credit" | "refund" | null;
+  replaces_story_id: string | null;
+  created_at: string;
+  requested_at: string | null;
+  pitching_at: string | null;
+  secured_at: string | null;
+  live_at: string | null;
+  cancelled_at: string | null;
+};
+
 /** All `_fils` values are whole fils: 1 AED = 100 fils. `_bps`: 1% = 100. */
 type SettingsRow = {
   id: boolean;
@@ -142,6 +213,72 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
+      publications: {
+        Row: PublicationRow;
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      stories: {
+        Row: StoryRow;
+        Insert: never;
+        Update: never;
+        Relationships: [
+          {
+            foreignKeyName: "stories_company_id_fkey";
+            columns: ["company_id"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "stories_publication_id_fkey";
+            columns: ["publication_id"];
+            isOneToOne: false;
+            referencedRelation: "publications";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      refund_requests: {
+        Row: {
+          id: string;
+          company_id: string;
+          story_id: string;
+          paid_fils: number;
+          status: "open" | "handled";
+          note: string | null;
+          handled_by: string | null;
+          handled_at: string | null;
+          created_by: string;
+          created_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      notifications: {
+        Row: {
+          id: number;
+          company_id: string;
+          story_id: string;
+          kind: NotificationKind;
+          amount_fils: number | null;
+          created_at: string;
+          read_at: string | null;
+        };
+        Insert: never;
+        Update: { read_at?: string };
+        Relationships: [
+          {
+            foreignKeyName: "notifications_story_id_fkey";
+            columns: ["story_id"];
+            isOneToOne: false;
+            referencedRelation: "stories";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: Record<never, never>;
     Functions: {
@@ -169,7 +306,80 @@ export type Database = {
           is_first_topup: boolean;
         }[];
       };
+      my_story_terms: {
+        Args: Record<never, never>;
+        Returns: { discount_bps: number; press_releases_left: number; bios_left: number }[];
+      };
+      search_stories: {
+        Args: {
+          search?: string;
+          story_status?: StoryStatus;
+          story_tier?: PublicationTier;
+          page_size?: number;
+          page_number?: number;
+        };
+        Returns: {
+          id: string;
+          company_name: string;
+          title: string;
+          publication_name: string;
+          status: StoryStatus;
+          ended_by: StoryEndedBy | null;
+          charge_fils: number;
+          requested_at: string;
+          total_count: number;
+        }[];
+      };
+      stories_needing_action: {
+        Args: Record<never, never>;
+        Returns: {
+          story_id: string;
+          company_name: string;
+          title: string;
+          publication_name: string;
+          action: "new" | "late" | "refund";
+          since: string;
+        }[];
+      };
       // Server only, below. The database refuses these for logged-in users.
+      request_story: {
+        Args: {
+          p_user_id: string;
+          p_story_id: string;
+          p_publication_id: string;
+          p_title: string;
+          p_description: string;
+          p_files_url: string | null;
+          p_included_item: IncludedItem | null;
+          p_replaces_story_id: string | null;
+          p_expected_charge_fils: number;
+        };
+        Returns: StoryRow;
+      };
+      delete_draft: {
+        Args: { p_user_id: string; p_story_id: string };
+        Returns: undefined;
+      };
+      cancel_story: {
+        Args: { p_user_id: string; p_story_id: string };
+        Returns: undefined;
+      };
+      choose_after_not_published: {
+        Args: { p_user_id: string; p_story_id: string; p_choice: string };
+        Returns: undefined;
+      };
+      advance_story: {
+        Args: { p_admin_id: string; p_story_id: string; p_to: string; p_live_url: string | null };
+        Returns: undefined;
+      };
+      close_story: {
+        Args: { p_admin_id: string; p_story_id: string; p_ended_by: string; p_reason: string };
+        Returns: undefined;
+      };
+      handle_refund_request: {
+        Args: { p_admin_id: string; p_request_id: string; p_note: string };
+        Returns: undefined;
+      };
       start_topup: {
         Args: { p_user_id: string; p_credit_fils: number; p_expected_total_fils: number };
         Returns: TopupRow;

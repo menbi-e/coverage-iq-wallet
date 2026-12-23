@@ -6,7 +6,7 @@ export function AmountRow({ label, value, strong }: { label: string; value: stri
       }`}
     >
       <dt className={strong ? "" : "text-muted"}>{label}</dt>
-      <dd className="text-right">{value}</dd>
+      <dd className="shrink-0 whitespace-nowrap text-right">{value}</dd>
     </div>
   );
 }

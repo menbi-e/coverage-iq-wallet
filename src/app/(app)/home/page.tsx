@@ -1,24 +1,31 @@
 import type { Metadata } from "next";
 import { ButtonLink } from "@/components/button";
 import { Notice } from "@/components/form";
+import { StoryList } from "@/components/story-list";
 import { TextLink } from "@/components/text-link";
 import { TransactionList } from "@/components/transaction-list";
 import { requireClient } from "@/lib/auth";
 import { formatDate } from "@/lib/dates";
 import { formatAed } from "@/lib/money";
+import { queryOwnStories, toListItem } from "@/lib/own-stories";
+import { TIERS, whatBalanceGets } from "@/lib/stories";
+import { getStoryOptions } from "@/lib/story-options";
 import { queryTransactions } from "@/lib/transactions-query";
-import { getWallet } from "@/lib/wallet";
 
 export const metadata: Metadata = { title: "Home" };
 
 export default async function HomePage() {
   const { supabase, profile } = await requireClient();
-  const [{ wallet, rules }, latest] = await Promise.all([
-    getWallet(supabase),
+  const [{ wallet, rules, publications }, latest, stories] = await Promise.all([
+    getStoryOptions(supabase),
     queryTransactions(supabase, profile.company.id).limit(5),
+    queryOwnStories(supabase, profile.company.id).limit(3),
   ]);
   if (latest.error) throw new Error(`Could not load transactions: ${latest.error.message}`);
 
+  if (stories.error) throw new Error(`Could not load stories: ${stories.error.message}`);
+
+  const reach = whatBalanceGets(wallet.ready_fils, publications);
   const isLow = !wallet.is_first_topup && wallet.ready_fils < rules.low_balance_fils;
 
   return (
@@ -59,6 +66,42 @@ export default async function HomePage() {
         </ButtonLink>
         <p className="mt-6 text-paper/75">Your credit stays yours until your story is live.</p>
       </section>
+
+      {stories.data.length > 0 && (
+        <section>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-x-6">
+            <h2 className="text-2xl">Latest stories</h2>
+            <TextLink href="/stories">See all</TextLink>
+          </div>
+          <StoryList stories={stories.data.map(toListItem)} basePath="/stories" />
+        </section>
+      )}
+
+      {reach.length > 0 && (
+        <section className="border border-line p-6 sm:p-10">
+          <h2 className="text-2xl">What your balance can get you</h2>
+          <p className="mt-2 text-muted">For example, one of these:</p>
+          <ul className="mt-6 grid gap-6 sm:grid-cols-3">
+            {reach.map(({ tier, count, cheapest }) => (
+              <li key={tier} className="border-t border-line pt-4">
+                <p className="font-heading text-4xl font-semibold">{count}</p>
+                <p className="mt-1 font-semibold">
+                  {TIERS[tier]} {count === 1 ? "story" : "stories"}
+                </p>
+                <p className="text-sm text-muted">
+                  At {formatAed(cheapest.price_fils)} each, the price of {cheapest.name}
+                </p>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-6 text-sm text-muted">
+            Sample prices. Editors always decide what they publish.
+          </p>
+          <ButtonLink href="/publications" variant="outline" className="mt-6 w-full sm:w-auto">
+            See publications
+          </ButtonLink>
+        </section>
+      )}
 
       {latest.data.length > 0 ? (
         <section>

@@ -12,7 +12,7 @@ Next.js, TypeScript, Tailwind, Supabase (login, database), Vercel (region hnd1),
 - Bonus per top-up: under 25,000 none; from 25,000 8%; from 50,000 10%.
 - VAT: 5% on the amount paid, not on bonus. No VAT on deductions. Example: top up 25,000, pay 26,250, receive 27,000 credit.
 - Every full 10,000 AED in a top-up includes 1 press release and 1 bio.
-- Credit expires 12 months after its top-up, warning 30 days before. Held credit doesn't expire while held.
+- Credit expires 12 months after its top-up, warning 30 days before. Held credit doesn't expire while held. If a hold is released after its credit expired, that credit gets 30 more days.
 - Use the oldest top-up first, and paid credit before bonus.
 - Statuses: requested, pitching, secured, live, cancelled. Requesting holds credit. Only live deducts it, and live needs a story link.
 - Not enough credit: block the request, save it as a draft, show the exact shortfall and a top-up button. Balance never goes negative.

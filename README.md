@@ -22,6 +22,12 @@ PR clients load AED credit, request media placements, and are charged only when 
 - Credit is added only by the Stripe webhook, `/api/stripe/webhook`.
 - The money rules are in the `settings` table.
 
+## How stories work
+
+- Publications and their sample prices are in the `publications` table. Untick `is_active` to hide one.
+- A story and its money change together, in the functions in `supabase/migrations/20261223180000_stories.sql`. They call the wallet functions, and only the server's secret key can call them.
+- Price and discount are saved on the story when it is requested, so later price changes don't affect it.
+
 ## Make someone an admin
 
 They sign up first. Then run `supabase/make-admin.sql` in the Supabase SQL Editor with their email.

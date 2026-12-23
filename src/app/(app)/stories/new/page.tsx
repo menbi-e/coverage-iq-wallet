@@ -1,0 +1,56 @@
+import { randomUUID } from "node:crypto";
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { requireClient } from "@/lib/auth";
+import { getStoryOptions } from "@/lib/story-options";
+import { isUuid } from "@/lib/uuid";
+import { StoryForm } from "./story-form";
+
+export const metadata: Metadata = { title: "Request a story" };
+
+/**
+ * ?publication= starts a new request, ?draft= finishes a draft, and ?from=
+ * copies a story that the outlet didn't publish.
+ */
+export default async function NewStoryPage({ searchParams }: PageProps<"/stories/new">) {
+  const { supabase, profile } = await requireClient();
+  const [options, params] = await Promise.all([getStoryOptions(supabase), searchParams]);
+
+  const sourceId = params.draft ?? params.from;
+  let source = null;
+  if (sourceId !== undefined) {
+    if (!isUuid(sourceId)) notFound();
+    const { data, error } = await supabase
+      .from("stories")
+      .select("*")
+      .eq("id", sourceId)
+      .eq("company_id", profile.company.id)
+      .maybeSingle();
+    if (error) throw new Error(`Could not load story: ${error.message}`);
+    const fits = params.draft ? data?.status === "draft" : data?.ended_by === "outlet";
+    if (!data || !fits) notFound();
+    source = data;
+  }
+  const draft = params.draft ? source : null;
+  const wanted = draft?.publication_id ?? params.publication;
+
+  return (
+    <div className="flex flex-col gap-10">
+      <h1 className="text-4xl sm:text-5xl">
+        {draft ? "Finish your request" : source ? "Try another outlet" : "Request a story"}
+      </h1>
+      <StoryForm
+        {...options}
+        storyId={draft?.id ?? randomUUID()}
+        replacesStoryId={draft ? draft.replaces_story_id : (source?.id ?? null)}
+        start={{
+          publicationId: options.publications.some(({ id }) => id === wanted) ? String(wanted) : "",
+          title: source?.title ?? "",
+          description: source?.description ?? "",
+          filesUrl: source?.files_url ?? "",
+          includedItem: source?.included_item ?? "",
+        }}
+      />
+    </div>
+  );
+}
