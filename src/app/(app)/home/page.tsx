@@ -6,6 +6,7 @@ import { RewardProgress } from "@/components/reward-progress";
 import { StoryList } from "@/components/story-list";
 import { TextLink } from "@/components/text-link";
 import { TransactionList } from "@/components/transaction-list";
+import { Sila } from "@/components/sila";
 import { requireClient } from "@/lib/auth";
 import { formatDate } from "@/lib/dates";
 import { formatAed } from "@/lib/money";
@@ -43,6 +44,7 @@ export default async function HomePage() {
     <div className="flex flex-col gap-10">
       <h1 className="text-4xl break-words sm:text-5xl">Hello, {profile.company.name}</h1>
 
+      <Sila page="home" />
       {offers.data.map((offer) => (
         <OfferCard key={offer.code} {...offer} />
       ))}

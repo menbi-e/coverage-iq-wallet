@@ -4,6 +4,7 @@ import { AmountRow } from "@/components/amount-row";
 import { Button } from "@/components/button";
 import { INPUT } from "@/components/input-style";
 import { TextLink } from "@/components/text-link";
+import { Sila } from "@/components/sila";
 import { requireClient } from "@/lib/auth";
 import { formatDate } from "@/lib/dates";
 import { formatAed } from "@/lib/money";
@@ -25,6 +26,7 @@ export default async function StatementPage({ searchParams }: PageProps<"/transa
         {isRunning && <p className="mt-4 text-muted">This month isn&apos;t over yet, so the numbers can still change.</p>}
       </div>
 
+      <Sila page="statement" />
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <Form key={month} action="/transactions/statement" className="flex flex-col gap-4 sm:flex-row sm:items-end">
           <label className="flex flex-col gap-2 font-semibold sm:w-64">

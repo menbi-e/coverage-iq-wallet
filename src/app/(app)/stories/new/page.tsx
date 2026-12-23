@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Sila } from "@/components/sila";
 import { requireClient } from "@/lib/auth";
 import { checkPromo, getStoryOptions } from "@/lib/story-options";
 import { isUuid } from "@/lib/uuid";
@@ -42,6 +43,7 @@ export default async function NewStoryPage({ searchParams }: PageProps<"/stories
       <h1 className="text-4xl sm:text-5xl">
         {draft ? "Finish your request" : source ? "Try another publication" : "Request a story"}
       </h1>
+      <Sila page="new_story" />
       <StoryForm
         {...options}
         storyId={draft?.id ?? randomUUID()}

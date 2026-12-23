@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { ButtonLink } from "@/components/button";
 import { InviteSection } from "@/components/invite-section";
 import { RewardProgress } from "@/components/reward-progress";
+import { Sila } from "@/components/sila";
 import { requireClient } from "@/lib/auth";
 import { badges, streakText } from "@/lib/badges";
 import { formatAed } from "@/lib/money";
@@ -25,6 +26,7 @@ export default async function RewardsPage() {
   return (
     <div className="flex flex-col gap-12">
       <h1 className="text-4xl sm:text-5xl">Rewards</h1>
+      <Sila page="rewards" />
 
       <section className="bg-black-area p-6 text-paper sm:p-10">
         <h2 className="font-sans text-base font-semibold tracking-normal">Your tier</h2>

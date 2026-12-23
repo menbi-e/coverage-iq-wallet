@@ -61,3 +61,19 @@ export async function updateEmails(_: FormState, formData: FormData): Promise<Fo
   }
   return { success: "Your choices are saved." };
 }
+
+export async function setGuide(_: FormState, formData: FormData): Promise<FormState> {
+  const { supabase, profile } = await requireClient();
+  const { error } = await supabase
+    .from("profiles")
+    .update({ guide_on: readText(formData, "guide") === "on" })
+    .eq("id", profile.id)
+    .select("id")
+    .single();
+  revalidatePath("/", "layout");
+  if (error) {
+    console.error("Guide setting failed", error.message);
+    return { error: "We couldn't save your choice. Please try again." };
+  }
+  return {};
+}

@@ -157,6 +157,10 @@ export function whatBalanceGets(readyFils: number, publications: Publication[]) 
 }
 
 const PROBLEMS: Record<string, string> = {
+  plan_over_balance: "You don't have enough credit ready to spend for this plan.",
+  plan_over_budget: "This plan is over your budget.",
+  plan_already_sent: "These requests were already sent. You find them in My stories.",
+  invalid_plan: "Something in this plan isn't right. Please choose a mix again.",
   invalid_results: "Please check the reach and its source. A reach needs a source.",
   publication_unavailable: "This publication isn't available any more. Please choose another one.",
   nothing_included_left: "You have none of those left. Please choose another option.",

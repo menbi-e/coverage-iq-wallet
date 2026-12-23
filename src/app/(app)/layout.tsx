@@ -18,6 +18,7 @@ const ADMIN_LINKS = [
 const CLIENT_LINKS = [
   { href: "/home", label: "Home" },
   { href: "/publications", label: "Publications" },
+  { href: "/planner", label: "Planner" },
   { href: "/stories", label: "My stories" },
   { href: "/rewards", label: "Rewards" },
   { href: "/transactions", label: "Transactions" },

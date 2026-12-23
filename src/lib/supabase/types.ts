@@ -263,6 +263,7 @@ export type Database = {
           email_story_updates: boolean;
           email_reminders: boolean;
           email_offers: boolean;
+          guide_on: boolean;
         };
         Insert: never;
         Update: {
@@ -270,6 +271,7 @@ export type Database = {
           email_story_updates?: boolean;
           email_reminders?: boolean;
           email_offers?: boolean;
+          guide_on?: boolean;
         };
         Relationships: [
           {
@@ -614,6 +616,7 @@ export type Database = {
           own_invite: "waiting" | "rewarded" | "not_counted" | null;
         }[];
       };
+      my_next_discounts: { Args: Record<never, never>; Returns: number[] };
       my_badges: {
         Args: Record<never, never>;
         Returns: {
@@ -692,6 +695,7 @@ export type Database = {
         };
         Returns: StoryRow;
       };
+      request_plan: { Args: { p_user_id: string; p_budget_fils: number; p_stories: Json }; Returns: number };
       delete_draft: {
         Args: { p_user_id: string; p_story_id: string };
         Returns: undefined;
