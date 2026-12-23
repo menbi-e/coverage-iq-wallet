@@ -13,8 +13,9 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <>
       <SiteHeader home={home.href}>
-        <nav aria-label="Main" className="flex items-center gap-6">
+        <nav aria-label="Main" className="flex flex-wrap items-center gap-4 sm:gap-6">
           <NavLink href={home.href}>{home.label}</NavLink>
+          {profile.role === "client" && <NavLink href="/transactions">Transactions</NavLink>}
           <NavLink href="/account">Account</NavLink>
           <LogOutButton />
         </nav>

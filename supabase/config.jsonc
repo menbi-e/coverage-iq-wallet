@@ -1,0 +1,19 @@
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  // Only for the throwaway database used by the tests. It does not change the
+  // real Supabase project.
+  "project_id": "coverage-iq-wallet",
+  "api": {
+    // Same as the real project: new tables get no API access automatically.
+    "auto_expose_new_tables": false
+  },
+  "auth": {
+    "site_url": "http://localhost:3000",
+    "additional_redirect_urls": ["http://localhost:3000/**"]
+  },
+  "studio": { "enabled": false },
+  "storage": { "enabled": false },
+  "realtime": { "enabled": false },
+  "edge_runtime": { "enabled": false },
+  "analytics": { "enabled": false }
+}

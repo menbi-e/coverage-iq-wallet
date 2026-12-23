@@ -26,3 +26,10 @@ export async function requireAdmin() {
   if (user.profile.role !== "admin") redirect("/home");
   return user;
 }
+
+/** Clients only. Admins have no wallet and go to their own start page. */
+export async function requireClient() {
+  const user = await requireUser();
+  if (user.profile.role !== "client") redirect("/admin");
+  return user;
+}
