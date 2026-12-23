@@ -1,24 +1,28 @@
-import { LogOutButton } from "@/components/log-out-button";
-import { NavLink } from "@/components/nav-link";
+import { MainMenu } from "@/components/main-menu";
 import { SiteHeader } from "@/components/site-header";
 import { requireUser } from "@/lib/auth";
+import { countUnread } from "@/lib/notifications";
+
+const ADMIN_LINKS = [
+  { href: "/admin", label: "Clients" },
+  { href: "/admin/stories", label: "Stories" },
+];
+const CLIENT_LINKS = [
+  { href: "/home", label: "Home" },
+  { href: "/publications", label: "Publications" },
+  { href: "/stories", label: "My stories" },
+  { href: "/transactions", label: "Transactions" },
+];
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
-  const { profile } = await requireUser();
-  const home =
-    profile.role === "admin"
-      ? { href: "/admin", label: "Clients" }
-      : { href: "/home", label: "Home" };
+  const { supabase, profile } = await requireUser();
+  const isAdmin = profile.role === "admin";
+  const links = isAdmin ? ADMIN_LINKS : CLIENT_LINKS;
 
   return (
     <>
-      <SiteHeader home={home.href}>
-        <nav aria-label="Main" className="flex flex-wrap items-center gap-4 sm:gap-6">
-          <NavLink href={home.href}>{home.label}</NavLink>
-          {profile.role === "client" && <NavLink href="/transactions">Transactions</NavLink>}
-          <NavLink href="/account">Account</NavLink>
-          <LogOutButton />
-        </nav>
+      <SiteHeader home={links[0].href}>
+        <MainMenu links={links} unread={isAdmin ? null : await countUnread(supabase)} />
       </SiteHeader>
       <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-12 sm:px-8 sm:py-16">
         {children}

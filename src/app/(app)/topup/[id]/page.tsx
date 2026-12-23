@@ -45,12 +45,23 @@ export default async function TopupStatusPage({ params }: PageProps<"/topup/[id]
 
   if (topup.status === "paid") {
     const included = includedText(topup.press_releases, topup.bios);
+    const { data: draft } = await supabase
+      .from("stories")
+      .select("id")
+      .eq("company_id", profile.company.id)
+      .eq("status", "draft")
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
     return (
       <Message
         title={`${formatAed(topup.credit_fils + topup.bonus_fils)} added`}
         text={`Your credit is ready to spend.${included ? ` This top-up includes ${included}.` : ""}`}
       >
-        <ButtonLink href="/home">Go to my wallet</ButtonLink>
+        {draft && <ButtonLink href={`/stories/new?draft=${draft.id}`}>Finish your draft story</ButtonLink>}
+        <ButtonLink href="/home" variant={draft ? "outline" : "primary"}>
+          Go to my wallet
+        </ButtonLink>
         <ButtonLink href={`/receipts/${topup.id}`} variant="outline">
           See receipt
         </ButtonLink>
@@ -75,7 +86,7 @@ function Message({ title, text, children }: { title: string; text: string; child
     <div className="flex max-w-xl flex-col gap-6" aria-live="polite">
       <h1 className="text-4xl sm:text-5xl">{title}</h1>
       <p className="text-lg text-muted">{text}</p>
-      <div className="mt-4 flex flex-col gap-4 sm:flex-row">{children}</div>
+      <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:flex-wrap">{children}</div>
     </div>
   );
 }

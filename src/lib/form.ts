@@ -33,6 +33,14 @@ export function checkNewPassword(value: string): string | undefined {
     return "Please use a shorter password (72 characters or fewer).";
 }
 
+/** A full web link. The database checks the same thing. */
+export function checkLink(value: string, { httpsOnly = false } = {}): string | undefined {
+  const start = httpsOnly ? /^https:\/\/[^\s/]+\.[^\s]+$/i : /^https?:\/\/[^\s]+$/i;
+  if (!start.test(value) || !URL.canParse(value))
+    return "Please paste the full link, starting with https://";
+  if (value.length > 500) return "This link is too long. Please use a shorter one.";
+}
+
 /** Drops fields without a problem. Null when everything is fine. */
 export function collectErrors(
   checks: Record<string, string | undefined>,

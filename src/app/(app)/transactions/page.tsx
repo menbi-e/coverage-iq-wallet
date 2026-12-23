@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Form from "next/form";
 import { Button, ButtonLink } from "@/components/button";
+import { INPUT } from "@/components/input-style";
 import { TransactionList } from "@/components/transaction-list";
 import { requireClient } from "@/lib/auth";
 import { filterParams, readFilters, TRANSACTION_TYPES } from "@/lib/transactions";
@@ -9,7 +10,6 @@ import { queryTransactions } from "@/lib/transactions-query";
 export const metadata: Metadata = { title: "Transactions" };
 
 const PAGE_SIZE = 25;
-const INPUT = "min-h-12 w-full rounded-none border border-ink/50 bg-white px-4 text-base";
 
 export default async function TransactionsPage({ searchParams }: PageProps<"/transactions">) {
   const { supabase, profile } = await requireClient();
@@ -45,7 +45,7 @@ export default async function TransactionsPage({ searchParams }: PageProps<"/tra
       >
         <label className="flex flex-col gap-2 font-semibold">
           Type
-          <select name="type" defaultValue={filters.type ?? ""} className={`${INPUT} font-normal`}>
+          <select name="type" defaultValue={filters.type ?? ""} className={INPUT}>
             <option value="">All types</option>
             {Object.entries(TRANSACTION_TYPES).map(([type, { label }]) => (
               <option key={type} value={type}>
@@ -56,11 +56,11 @@ export default async function TransactionsPage({ searchParams }: PageProps<"/tra
         </label>
         <label className="flex min-w-0 flex-col gap-2 font-semibold">
           From
-          <input type="date" name="from" defaultValue={filters.from} className={`${INPUT} font-normal`} />
+          <input type="date" name="from" defaultValue={filters.from} className={INPUT} />
         </label>
         <label className="flex min-w-0 flex-col gap-2 font-semibold">
           To
-          <input type="date" name="to" defaultValue={filters.to} className={`${INPUT} font-normal`} />
+          <input type="date" name="to" defaultValue={filters.to} className={INPUT} />
         </label>
         <Button type="submit" className="sm:col-span-3 lg:col-span-1">
           Show

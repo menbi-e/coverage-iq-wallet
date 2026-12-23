@@ -2,7 +2,17 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseConfig } from "@/lib/supabase/config";
 
-const PRIVATE_PATHS = ["/home", "/topup", "/transactions", "/receipts", "/account", "/admin"];
+const PRIVATE_PATHS = [
+  "/home",
+  "/publications",
+  "/stories",
+  "/topup",
+  "/transactions",
+  "/receipts",
+  "/notifications",
+  "/account",
+  "/admin",
+];
 const LOGGED_OUT_PATHS = ["/login", "/signup"];
 
 /**

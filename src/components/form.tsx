@@ -1,7 +1,7 @@
 "use client";
 
 import type { ComponentProps, ReactNode } from "react";
-import { useActionState } from "react";
+import { useActionState, useId } from "react";
 import { useFormStatus } from "react-dom";
 import type { FormState } from "@/lib/form";
 import { Button } from "./button";
@@ -18,15 +18,17 @@ type FieldProps = {
 /** A form that shows its own errors, keeps what was typed and shows progress. */
 export function ActionForm({
   action,
-  fields,
+  fields = [],
   submitLabel,
   pendingLabel,
+  submitVariant,
   children,
 }: {
   action: (state: FormState, formData: FormData) => Promise<FormState>;
-  fields: FieldProps[];
+  fields?: FieldProps[];
   submitLabel: string;
   pendingLabel: string;
+  submitVariant?: "primary" | "outline";
   children?: ReactNode;
 }) {
   const [state, formAction] = useActionState(action, {});
@@ -44,23 +46,25 @@ export function ActionForm({
         />
       ))}
       {children}
-      <SubmitButton label={submitLabel} pendingLabel={pendingLabel} />
+      <SubmitButton label={submitLabel} pendingLabel={pendingLabel} variant={submitVariant} />
     </form>
   );
 }
 
 function Field({ name, label, hint, error, type = "text", ...input }: FieldProps & { error?: string }) {
+  // Unique even when two forms on a page have a field with the same name.
+  const id = useId();
   const describedBy =
-    [error && `${name}-error`, hint && `${name}-hint`].filter(Boolean).join(" ") ||
+    [error && `${id}-error`, hint && `${id}-hint`].filter(Boolean).join(" ") ||
     undefined;
 
   return (
     <div className="flex flex-col gap-2">
-      <label htmlFor={name} className="font-semibold">
+      <label htmlFor={id} className="font-semibold">
         {label}
       </label>
       <input
-        id={name}
+        id={id}
         name={name}
         type={type}
         aria-invalid={error ? true : undefined}
@@ -71,12 +75,12 @@ function Field({ name, label, hint, error, type = "text", ...input }: FieldProps
         {...input}
       />
       {hint && (
-        <p id={`${name}-hint`} className="text-sm text-muted">
+        <p id={`${id}-hint`} className="text-sm text-muted">
           {hint}
         </p>
       )}
       {error && (
-        <p id={`${name}-error`} className="text-sm font-semibold text-danger">
+        <p id={`${id}-error`} className="text-sm font-semibold text-danger">
           {error}
         </p>
       )}
@@ -84,10 +88,18 @@ function Field({ name, label, hint, error, type = "text", ...input }: FieldProps
   );
 }
 
-function SubmitButton({ label, pendingLabel }: { label: string; pendingLabel: string }) {
+function SubmitButton({
+  label,
+  pendingLabel,
+  variant,
+}: {
+  label: string;
+  pendingLabel: string;
+  variant?: "primary" | "outline";
+}) {
   const { pending } = useFormStatus();
   return (
-    <Button type="submit" disabled={pending} className="w-full">
+    <Button type="submit" variant={variant} disabled={pending} className="w-full">
       {pending ? pendingLabel : label}
     </Button>
   );
