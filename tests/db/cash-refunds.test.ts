@@ -8,6 +8,9 @@ import type { CashRefund } from "@/lib/refunds";
 import { aed } from "../rules";
 import { expectHistoryAddsUp, history, hold, newPerson, parts, placeStory, pool, rows, topUp, type Person } from "./helpers";
 
+// Next.js runs this after the answer. Emails have their own tests.
+vi.mock("next/server", () => ({ after: vi.fn() }));
+
 // A made-up Stripe. The real one is never contacted.
 const stripe = vi.hoisted(() => ({ create: vi.fn(), list: vi.fn(), retrieve: vi.fn() }));
 vi.mock("@/lib/payments", async (original) => {

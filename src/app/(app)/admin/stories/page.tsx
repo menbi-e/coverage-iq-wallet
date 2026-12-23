@@ -3,7 +3,7 @@ import Form from "next/form";
 import Link from "next/link";
 import { Button, ButtonLink } from "@/components/button";
 import { INPUT } from "@/components/input-style";
-import { StoryList } from "@/components/story-list";
+import { PriorityTag, StoryList } from "@/components/story-list";
 import { requireAdmin } from "@/lib/auth";
 import { formatDate } from "@/lib/dates";
 import { isStatus, isTier, STATUS_LABELS, TIERS } from "@/lib/stories";
@@ -75,6 +75,7 @@ export default async function AdminStoriesPage({ searchParams }: PageProps<"/adm
                     </span>
                   </span>
                   <span className="md:text-right">
+                    {item.is_priority && item.action !== "refund" && <PriorityTag />}
                     <span className="block font-semibold text-accent">{ACTIONS[item.action].label}</span>
                     <span className="block text-sm text-muted">
                       {ACTIONS[item.action].since} {formatDate(item.since)}
@@ -145,6 +146,8 @@ export default async function AdminStoriesPage({ searchParams }: PageProps<"/adm
               ...story,
               date: story.requested_at,
               companyName: story.company_name,
+              // Only while there is still something to pitch.
+              isPriority: story.is_priority && ["requested", "pitching"].includes(story.status),
             }))}
           />
         ) : (

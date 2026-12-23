@@ -6,6 +6,7 @@ const PRIVATE_PATHS = [
   "/home",
   "/publications",
   "/stories",
+  "/rewards",
   "/topup",
   "/transactions",
   "/receipts",

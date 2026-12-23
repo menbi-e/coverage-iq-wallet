@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ButtonLink } from "@/components/button";
 import { ActionForm } from "@/components/form";
+import { NudgeLink } from "@/components/nudge-link";
 import { TextLink } from "@/components/text-link";
 import { requireClient } from "@/lib/auth";
 import { formatDateTime } from "@/lib/dates";
@@ -17,19 +18,30 @@ export default async function NotificationsPage({ searchParams }: PageProps<"/no
   const params = await searchParams;
   const page = Math.min(Math.max(Math.trunc(Number(params.page)) || 1, 1), 100_000);
 
-  const [{ data, count, error }, unread] = await Promise.all([
+  const [{ data, count, error }, unread, nudges] = await Promise.all([
     supabase
       .from("notifications")
-      .select("*, story:stories(title, publication_name)", { count: "exact" })
+      .select("*, story:stories(title, publication_name, free_feature_tier)", { count: "exact" })
       .eq("company_id", profile.company.id)
       .order("id", { ascending: false })
       .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1),
     countUnread(supabase),
+    supabase.rpc("my_nudges"),
   ]);
+  if (nudges.error) throw new Error(`Could not load reminders: ${nudges.error.message}`);
   // PGRST103: a page after the last one.
   if (error && error.code !== "PGRST103")
     throw new Error(`Could not load notifications: ${error.message}`);
-  const notifications = data ?? [];
+  // Reminders have no text of their own: the amounts are always the ones of now.
+  // One that just stopped being true is left out.
+  const notifications = (data ?? []).flatMap((item) => {
+    if (item.kind !== "nudge") {
+      const outlet = item.story?.publication_name ?? "the publication";
+      return [{ ...item, ...notificationText(item.kind, outlet, item.amount_fils, item.story?.free_feature_tier != null) }];
+    }
+    const nudge = nudges.data.find(({ kind, key }) => kind === item.nudge_kind && key === item.nudge_key);
+    return nudge ? [{ ...item, title: nudge.title, text: nudge.body }] : [];
+  });
   const hasNext = page * PAGE_SIZE < (count ?? 0);
 
   return (
@@ -52,11 +64,7 @@ export default async function NotificationsPage({ searchParams }: PageProps<"/no
       {notifications.length > 0 ? (
         <ul className="border-t border-line">
           {notifications.map((item) => {
-            const { title, text } = notificationText(
-              item.kind,
-              item.story?.publication_name ?? "the publication",
-              item.amount_fils,
-            );
+            const { title, text } = item;
             return (
               <li
                 key={item.id}
@@ -77,7 +85,7 @@ export default async function NotificationsPage({ searchParams }: PageProps<"/no
                   {item.story_id ? (
                     <TextLink href={`/stories/${item.story_id}`}>See story</TextLink>
                   ) : (
-                    <TextLink href="/transactions">See transactions</TextLink>
+                    <NudgeLink kind={item.nudge_kind} />
                   )}
                 </div>
                 {!item.read_at && (
@@ -100,7 +108,7 @@ export default async function NotificationsPage({ searchParams }: PageProps<"/no
         <section className="border border-line p-6 sm:p-10">
           <h2 className="text-2xl">{page > 1 ? "Nothing more" : "No notifications yet"}</h2>
           <p className="mt-4 max-w-xl text-muted">
-            We&apos;ll tell you here when a story moves forward or your credit changes because of it.
+            We&apos;ll tell you here when a story moves forward, your credit changes or something needs your attention.
           </p>
         </section>
       )}

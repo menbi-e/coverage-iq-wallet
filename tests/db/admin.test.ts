@@ -276,7 +276,7 @@ describe("rules", () => {
     for (const bad of [
       { bonus_1_bps: -1 }, { bonus_1_bps: 1_100 }, { bonus_1_from_fils: aed(50_000) }, { volume_discount_bps: 1_100 },
       { topup_min_fils: aed(20_000) }, { vat_bps: 9_000 }, { credit_valid_months: 0 }, { vat_bps: null }, { vat_bps: "5" },
-      { silver_from_fils: 1 }, { version: 9 }, { low_balance_fils: -1 }, [], null,
+      { topup_max_fils: 1 }, { version: 9 }, { low_balance_fils: -1 }, [], null,
     ]) await expect(change(bad)).rejects.toThrow(/invalid_rules|check constraint/);
     await expect(change({ vat_bps: 500 })).rejects.toThrow("nothing_changed");
     await expect(change({ vat_bps: 400 }, undefined, await newPerson())).rejects.toThrow("admin_only");

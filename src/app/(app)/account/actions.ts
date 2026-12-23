@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireUser } from "@/lib/auth";
+import { requireClient, requireUser } from "@/lib/auth";
 import { checkName, collectErrors, readText, type FormState } from "@/lib/form";
 
 export async function updateAccount(_: FormState, formData: FormData): Promise<FormState> {
@@ -39,4 +39,25 @@ export async function updateAccount(_: FormState, formData: FormData): Promise<F
     return { error: "We couldn't save all your changes. Please try again.", values };
   }
   return { success: "Your changes are saved.", values };
+}
+
+export async function updateEmails(_: FormState, formData: FormData): Promise<FormState> {
+  const { supabase, profile } = await requireClient();
+  const isOn = (name: string) => formData.get(name) === "on";
+  const { error } = await supabase
+    .from("profiles")
+    .update({
+      email_story_updates: isOn("email_story_updates"),
+      email_reminders: isOn("email_reminders"),
+      email_offers: isOn("email_offers"),
+    })
+    .eq("id", profile.id)
+    .select("id")
+    .single();
+  revalidatePath("/account");
+  if (error) {
+    console.error("Email settings update failed", error.message);
+    return { error: "We couldn't save your choices. Please try again." };
+  }
+  return { success: "Your choices are saved." };
 }

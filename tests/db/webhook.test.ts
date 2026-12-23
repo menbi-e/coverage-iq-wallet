@@ -5,6 +5,9 @@ import { POST } from "@/app/api/stripe/webhook/route";
 import { aed } from "../rules";
 import { history, newPerson, parts, pool, rows, startTopup } from "./helpers";
 
+// Next.js runs this after the answer. Emails have their own tests.
+vi.mock("next/server", () => ({ after: vi.fn() }));
+
 afterAll(() => pool.end());
 
 type Topup = Awaited<ReturnType<typeof startTopup>>;

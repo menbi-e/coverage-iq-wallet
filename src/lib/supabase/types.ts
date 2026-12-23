@@ -44,7 +44,12 @@ export type NotificationKind =
   | "credit_removed"
   | "refund_declined"
   | "refund_paid"
-  | "refund_failed";
+  | "refund_failed"
+  | "nudge";
+
+export type NudgeKind = "tier_close" | "low_balance" | "credit_expiring" | "offer_ending";
+
+export type RewardTier = "silver" | "gold" | "platinum";
 
 /** "handled" is only for requests answered before approving was possible. */
 export type RefundRequestStatus = "open" | "approved" | "declined" | "handled";
@@ -62,7 +67,10 @@ export type AuditAction =
   | "cash_refund_failed"
   | "publication_added"
   | "publication_changed"
-  | "rules_changed";
+  | "rules_changed"
+  | "promo_added"
+  | "promo_changed"
+  | "nudge_changed";
 
 export type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
 
@@ -97,7 +105,7 @@ type StoryRow = {
   price_fils: number | null;
   discount_bps: number | null;
   discount_fils: number | null;
-  discount_reason: "volume" | null;
+  discount_reason: "volume" | "promo" | null;
   charge_fils: number | null;
   hold_id: string | null;
   live_url: string | null;
@@ -114,6 +122,37 @@ type StoryRow = {
   refunded_fils: number;
   price_reason: string | null;
   logged_by_agency: boolean;
+  promo_code: string | null;
+  promo_id: string | null;
+  free_feature_tier: RewardTier | null;
+};
+
+/** One line per tier. `available` is 0 while the tier isn't reached. */
+type RewardRow = {
+  tier: RewardTier;
+  from_fils: number;
+  progress_fils: number;
+  is_reached: boolean;
+  feature: "digital" | "business";
+  max_price_fils: number;
+  given: number;
+  used: number;
+  available: number;
+  has_priority: boolean;
+};
+
+type PromoRow = {
+  id: string;
+  code: string;
+  percent_bps: number;
+  starts_at: string;
+  ends_at: string;
+  max_uses: number;
+  max_uses_per_client: number;
+  is_active: boolean;
+  is_offer: boolean;
+  title: string;
+  created_at: string;
 };
 
 /** All `_fils` values are whole fils: 1 AED = 100 fils. `_bps`: 1% = 100. */
@@ -146,6 +185,9 @@ type SettingsRow = {
   platinum_from_fils: number;
   platinum_free_business_features: number;
   tier_nudge_fils: number;
+  free_digital_max_fils: number;
+  free_business_max_fils: number;
+  offer_ending_hours: number;
   version: number;
 };
 
@@ -205,9 +247,17 @@ export type Database = {
           email: string;
           role: Role;
           created_at: string;
+          email_story_updates: boolean;
+          email_reminders: boolean;
+          email_offers: boolean;
         };
         Insert: never;
-        Update: { full_name?: string };
+        Update: {
+          full_name?: string;
+          email_story_updates?: boolean;
+          email_reminders?: boolean;
+          email_offers?: boolean;
+        };
         Relationships: [
           {
             foreignKeyName: "profiles_company_id_fkey";
@@ -285,6 +335,13 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
+      };
+      promo_codes: { Row: PromoRow; Insert: never; Update: never; Relationships: [] };
+      nudge_messages: {
+        Row: { kind: NudgeKind; is_on: boolean; title: string; body: string; version: number };
+        Insert: never;
+        Update: never;
+        Relationships: [];
       };
       publications: {
         Row: PublicationRow;
@@ -400,6 +457,8 @@ export type Database = {
           amount_fils: number | null;
           created_at: string;
           read_at: string | null;
+          nudge_kind: NudgeKind | null;
+          nudge_key: string | null;
         };
         Insert: never;
         Update: { read_at?: string };
@@ -486,6 +545,40 @@ export type Database = {
         Args: Record<never, never>;
         Returns: { discount_bps: number; press_releases_left: number; bios_left: number }[];
       };
+      client_rewards: { Args: { p_company_id: string }; Returns: RewardRow[] };
+      my_offers: {
+        Args: Record<never, never>;
+        Returns: { code: string; title: string; percent_bps: number; ends_at: string }[];
+      };
+      check_promo: {
+        Args: { p_code: string };
+        Returns: { code: string; percent_bps: number | null; problem: string | null }[];
+      };
+      promo_uses: {
+        Args: Record<never, never>;
+        Returns: { promo_id: string; uses: number; discounts_fils: number }[];
+      };
+      my_refund_preview: {
+        Args: { p_story_id: string };
+        Returns: { paid_fils: number; vat_fils: number; bonus_fils: number }[];
+      };
+      my_nudges: {
+        Args: Record<never, never>;
+        Returns: { kind: NudgeKind; key: string; title: string; body: string }[];
+      };
+      email_health: {
+        Args: Record<never, never>;
+        Returns: { waiting: number; not_sent: number; connection_error: string | null }[];
+      };
+      admin_giveaways: {
+        Args: Record<never, never>;
+        Returns: {
+          volume_discounts_fils: number;
+          promo_discounts_fils: number;
+          free_features: number;
+          free_features_fils: number;
+        }[];
+      };
       search_stories: {
         Args: {
           search?: string;
@@ -503,6 +596,7 @@ export type Database = {
           ended_by: StoryEndedBy | null;
           charge_fils: number;
           requested_at: string;
+          is_priority: boolean;
           total_count: number;
         }[];
       };
@@ -515,6 +609,7 @@ export type Database = {
           publication_name: string;
           action: "new" | "late" | "refund";
           since: string;
+          is_priority: boolean;
         }[];
       };
       // Server only, below. The database refuses these for logged-in users.
@@ -529,6 +624,8 @@ export type Database = {
           p_included_item: IncludedItem | null;
           p_replaces_story_id: string | null;
           p_expected_charge_fils: number;
+          p_promo_code: string | null;
+          p_use_free_feature: boolean;
         };
         Returns: StoryRow;
       };
@@ -635,6 +732,43 @@ export type Database = {
         };
         Returns: undefined;
       };
+      save_promo: {
+        Args: {
+          p_admin_id: string;
+          p_promo_id: string;
+          p_code: string;
+          p_title: string;
+          p_percent_bps: number;
+          p_starts_at: string;
+          p_ends_at: string;
+          p_max_uses: number;
+          p_max_uses_per_client: number;
+          p_is_active: boolean;
+          p_is_offer: boolean;
+          p_reason: string | null;
+        };
+        Returns: undefined;
+      };
+      save_nudge: {
+        Args: {
+          p_admin_id: string;
+          p_kind: string;
+          p_version: number;
+          p_is_on: boolean;
+          p_title: string;
+          p_body: string;
+          p_reason: string;
+        };
+        Returns: undefined;
+      };
+      run_nudges: { Args: Record<never, never>; Returns: undefined };
+      emails_due: { Args: Record<never, never>; Returns: boolean };
+      claim_email: { Args: Record<never, never>; Returns: Json };
+      finish_email: {
+        Args: { p_email_id: number; p_outcome: string; p_error: string | null };
+        Returns: undefined;
+      };
+      set_email_connection: { Args: { p_error: string | null }; Returns: undefined };
       expire_credit: { Args: Record<never, never>; Returns: undefined };
       start_topup: {
         Args: { p_user_id: string; p_credit_fils: number; p_expected_total_fils: number };

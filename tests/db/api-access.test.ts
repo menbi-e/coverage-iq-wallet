@@ -27,7 +27,7 @@ async function signUp(): Promise<Person & { api: SupabaseClient }> {
 }
 
 const TABLES = ["topups", "credit_parts", "transactions", "stories", "refund_requests", "notifications"];
-const ADMIN_TABLES = ["audit_log", "adjustments", "story_refunds", "cash_refunds"];
+const ADMIN_TABLES = ["audit_log", "adjustments", "story_refunds", "cash_refunds", "promo_codes"];
 let alice: Awaited<ReturnType<typeof signUp>>;
 let bob: Awaited<ReturnType<typeof signUp>>;
 let admin: Awaited<ReturnType<typeof signUp>>;
@@ -83,7 +83,7 @@ test("clients read their own wallet and nobody else's", async () => {
 test("visitors who aren't logged in get nothing", async () => {
   for (const table of [...TABLES, "settings", "publications", "holds", "hold_parts", ...ADMIN_TABLES])
     expect((await connect().from(table).select("*")).error?.code).toBe("42501");
-  for (const name of ["my_wallet", "my_story_terms", "stories_needing_action", "search_stories", "admin_overview", "clients_running_low"])
+  for (const name of ["my_wallet", "my_story_terms", "stories_needing_action", "search_stories", "admin_overview", "clients_running_low", "my_offers", "my_nudges"])
     expect((await connect().rpc(name)).error?.code).toBe("42501");
 });
 
@@ -155,6 +155,19 @@ test("no logged-in user can call a function that changes a balance", async () =>
       p_turnaround_days: 1, p_audience: "x", p_sectors: ["x"], p_markets: ["x"], p_languages: ["x"],
       p_is_active: true, p_reason: "x",
     }],
+    ["save_promo", {
+      p_admin_id: admin.id, p_promo_id: randomUUID(), p_code: "FREE100", p_title: "x", p_percent_bps: 1000,
+      p_starts_at: "2020-01-01", p_ends_at: "2090-01-01", p_max_uses: 1, p_max_uses_per_client: 1,
+      p_is_active: true, p_is_offer: false, p_reason: null,
+    }],
+    ["save_nudge", {
+      p_admin_id: admin.id, p_kind: "low_balance", p_version: 1, p_is_on: true, p_title: "x", p_body: "x", p_reason: "x",
+    }],
+    ["run_nudges", {}],
+    ["emails_due", {}],
+    ["claim_email", {}],
+    ["finish_email", { p_email_id: 1, p_outcome: "sent" }],
+    ["set_email_connection", { p_error: null }],
     ["update_rules", { p_admin_id: admin.id, p_version: 1, p_changes: { vat_bps: 0 }, p_reason: "x" }],
   ];
   for (const { api } of [alice, bob, admin, { api: connect() }])
@@ -168,8 +181,9 @@ test("no logged-in user can call a function that changes a balance", async () =>
      and has_function_privilege('authenticated', oid, 'execute') order by proname`,
   );
   expect(reachable.map((row) => row.proname)).toEqual([
-    "admin_overview", "client_story_terms", "clients_running_low", "my_story_terms", "my_wallet",
-    "refund_request_lines", "search_clients", "search_stories", "stories_needing_action",
+    "admin_giveaways", "admin_overview", "check_promo", "client_rewards", "client_story_terms",
+    "clients_running_low", "email_health", "my_nudges", "my_offers", "my_refund_preview", "my_story_terms",
+    "my_wallet", "promo_uses", "refund_request_lines", "search_clients", "search_stories", "stories_needing_action",
   ]);
 });
 
@@ -234,6 +248,7 @@ test("the admin pages' numbers and the audit log are empty for clients", async (
     ["admin_overview", {}], ["clients_running_low", {}],
     ["client_story_terms", { p_company_id: alice.companyId }],
     ["refund_request_lines", { p_request_id: aliceRequest }],
+    ["admin_giveaways", {}], ["email_health", {}],
   ];
   for (const [name, args] of calls) {
     expect([name, (await alice.api.rpc(name, args)).data]).toEqual([name, []]);
@@ -242,4 +257,45 @@ test("the admin pages' numbers and the audit log are empty for clients", async (
   expect((await alice.api.from("audit_log").select("*")).data).toEqual([]);
   const log = await admin.api.from("audit_log").select("action, reason").eq("company_id", alice.companyId);
   expect(log.data).toContainEqual({ action: "story_closed", reason: "No space" });
+});
+
+test("clients can't make codes, change tiers or see other clients' rewards", async () => {
+  const [{ id: promoId }] = await rows<{ id: string }>(
+    `insert into public.promo_codes (id, code, title, percent_bps, starts_at, ends_at, max_uses, max_uses_per_client)
+     values (gen_random_uuid(), 'S' || upper(substr(md5(random()::text), 1, 8)), 'Secret', 1000, now(), now() + interval '1 day', 5, 1) returning id`,
+  );
+  const denied = async (...writes: PromiseLike<{ error: { code: string } | null }>[]) => {
+    for (const write of writes) expect((await write).error?.code).toBe("42501");
+  };
+  for (const { api } of [alice, admin])
+    await denied(
+      api.from("promo_codes").insert({ code: "MINE99", title: "x", percent_bps: 1000, starts_at: "2020-01-01", ends_at: "2090-01-01", max_uses: 9, max_uses_per_client: 9 }),
+      api.from("promo_codes").update({ percent_bps: 1000 }).eq("id", promoId),
+      api.from("promo_codes").delete().eq("id", promoId),
+      api.from("nudge_messages").update({ title: "x" }).eq("kind", "low_balance"),
+      api.from("settings").update({ silver_from_fils: 1 }).eq("id", true),
+      api.from("stories").update({ free_feature_tier: "silver", charge_fils: 0 }).eq("id", aliceStory),
+      api.from("emails").select("*"),
+      api.from("job_state").select("*"),
+      api.from("profiles").update({ role: "admin" }).eq("id", alice.id),
+    );
+
+  const rewards = async (api: SupabaseClient, companyId: string) =>
+    (await api.rpc("client_rewards", { p_company_id: companyId })).data.length;
+  expect(await rewards(alice.api, alice.companyId)).toBe(3);
+  expect(await rewards(admin.api, alice.companyId)).toBe(3);
+  expect(await rewards(bob.api, alice.companyId)).toBe(0);
+  expect((await bob.api.rpc("my_refund_preview", { p_story_id: aliceStory })).data).toEqual([{ paid_fils: 0, vat_fils: 0, bonus_fils: 0 }]);
+  expect((await alice.api.from("nudge_messages").select("*")).data).toEqual([]);
+  expect((await admin.api.from("nudge_messages").select("*")).data).toHaveLength(4);
+  expect((await alice.api.rpc("promo_uses")).data).toEqual([]);
+  // The home page only gets codes that are shown as offers.
+  expect(JSON.stringify((await alice.api.rpc("my_offers")).data)).not.toContain("Secret");
+});
+
+test("clients change their own email choices only", async () => {
+  const change = (api: SupabaseClient, id: string) =>
+    api.from("profiles").update({ email_offers: false }).eq("id", id).select("id");
+  expect((await change(alice.api, alice.id)).data).toHaveLength(1);
+  expect((await change(bob.api, alice.id)).data).toEqual([]);
 });

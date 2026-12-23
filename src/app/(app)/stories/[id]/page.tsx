@@ -4,14 +4,15 @@ import { AmountRow } from "@/components/amount-row";
 import { ButtonLink } from "@/components/button";
 import { Disclosure } from "@/components/disclosure";
 import { ActionForm, Notice } from "@/components/form";
+import { ReviewForm } from "@/components/review-form";
 import { OutsideLink, StoryDetails } from "@/components/story-details";
 import { StatusTag } from "@/components/story-list";
 import { StorySteps } from "@/components/story-steps";
 import { TextLink } from "@/components/text-link";
 import { requireClient } from "@/lib/auth";
 import { formatAed } from "@/lib/money";
-import { quoteStory, whatHappensNext, type Story } from "@/lib/stories";
-import { getStoryOptions } from "@/lib/story-options";
+import { betterDiscount, quoteStory, whatHappensNext, type Story } from "@/lib/stories";
+import { checkPromo, getStoryOptions } from "@/lib/story-options";
 import { isUuid } from "@/lib/uuid";
 import { askForRefund, cancelStory, deleteDraft, keepCredit } from "../actions";
 
@@ -60,7 +61,9 @@ export default async function StoryPage({ params }: PageProps<"/stories/[id]">) 
           <Disclosure label="Cancel this request">
             <ActionForm
               action={cancelStory}
-              submitLabel={`Yes, cancel and return ${formatAed(story.charge_fils ?? 0)}`}
+              submitLabel={
+                story.charge_fils ? `Yes, cancel and return ${formatAed(story.charge_fils)}` : "Yes, cancel it"
+              }
               pendingLabel="Cancelling..."
             >
               <input type="hidden" name="story_id" value={story.id} />
@@ -73,9 +76,13 @@ export default async function StoryPage({ params }: PageProps<"/stories/[id]">) 
 }
 
 async function DraftActions({ story, supabase }: { story: Story; supabase: Supabase }) {
-  const { wallet, terms, publications } = await getStoryOptions(supabase);
+  const [{ wallet, terms, publications }, promo] = await Promise.all([
+    getStoryOptions(supabase, story.company_id),
+    story.promo_code ? checkPromo(supabase, story.promo_code) : null,
+  ]);
+  const { bps } = betterDiscount(terms.discount_bps, promo?.bps ?? 0);
   const publication = publications.find((item) => item.id === story.publication_id);
-  const charge = publication && quoteStory(publication.price_fils, terms.discount_bps).chargeFils;
+  const charge = publication && quoteStory(publication.price_fils, bps).chargeFils;
   const shortfall = charge ? charge - wallet.ready_fils : 0;
 
   return (
@@ -115,7 +122,13 @@ async function AfterNotPublished({ story, supabase }: { story: Story; supabase: 
   if (story.next_choice === "another_outlet")
     return <Notice tone="info">You chose another outlet for this story.</Notice>;
   if (story.next_choice === "keep_credit")
-    return <Notice tone="info">You kept your credit. It&apos;s ready to spend on any story.</Notice>;
+    return (
+      <Notice tone="info">
+        {story.hold_id
+          ? "You kept your credit. It's ready to spend on any story."
+          : "You kept your free feature for later."}
+      </Notice>
+    );
 
   if (story.next_choice === "refund") {
     const { data: request, error } = await supabase
@@ -151,12 +164,15 @@ async function AfterNotPublished({ story, supabase }: { story: Story; supabase: 
   }
 
   // The release shows how much of the credit was paid and how much was bonus.
-  const { data: release, error } = await supabase
-    .from("transactions")
-    .select("paid_fils, bonus_fils")
-    .eq("hold_id", story.hold_id ?? "")
-    .eq("type", "release")
-    .single();
+  // A free feature has none, because it never held any.
+  const { data: release, error } = story.hold_id
+    ? await supabase
+        .from("transactions")
+        .select("paid_fils, bonus_fils")
+        .eq("hold_id", story.hold_id)
+        .eq("type", "release")
+        .single()
+    : { data: { paid_fils: 0, bonus_fils: 0 }, error: null };
   if (error) throw new Error(`Could not load released credit: ${error.message}`);
   const hidden = <input type="hidden" name="story_id" value={story.id} />;
 
@@ -169,10 +185,17 @@ async function AfterNotPublished({ story, supabase }: { story: Story; supabase: 
             Pick another outlet
           </ButtonLink>
         </Choice>
-        <Choice title="Keep the credit" text="It's already back in your balance for any story.">
+        <Choice
+          title={story.hold_id ? "Keep the credit" : "Keep it for later"}
+          text={
+            story.hold_id
+              ? "It's already back in your balance for any story."
+              : "You can use your free feature for another story any time."
+          }
+        >
           <ActionForm
             action={keepCredit}
-            submitLabel="Keep the credit"
+            submitLabel={story.hold_id ? "Keep the credit" : "Keep it for later"}
             pendingLabel="Saving..."
             submitVariant="outline"
           >
@@ -186,14 +209,9 @@ async function AfterNotPublished({ story, supabase }: { story: Story; supabase: 
               release.bonus_fils > 0 ? " Bonus credit can't be paid out." : ""
             }`}
           >
-            <ActionForm
-              action={askForRefund}
-              submitLabel="Ask for a refund"
-              pendingLabel="Sending..."
-              submitVariant="outline"
-            >
+            <ReviewForm action={askForRefund} submitLabel="Ask for a refund" submitVariant="outline">
               {hidden}
-            </ActionForm>
+            </ReviewForm>
           </Choice>
         )}
       </div>

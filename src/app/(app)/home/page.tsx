@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { ButtonLink } from "@/components/button";
-import { Notice } from "@/components/form";
+import { NudgeLink } from "@/components/nudge-link";
+import { OfferCard } from "@/components/offer-card";
 import { StoryList } from "@/components/story-list";
 import { TextLink } from "@/components/text-link";
 import { TransactionList } from "@/components/transaction-list";
 import { requireClient } from "@/lib/auth";
-import { formatDate } from "@/lib/dates";
 import { formatAed } from "@/lib/money";
 import { queryOwnStories, toListItem } from "@/lib/own-stories";
 import { TIERS, whatBalanceGets } from "@/lib/stories";
@@ -16,33 +16,37 @@ export const metadata: Metadata = { title: "Home" };
 
 export default async function HomePage() {
   const { supabase, profile } = await requireClient();
-  const [{ wallet, rules, publications }, latest, stories] = await Promise.all([
-    getStoryOptions(supabase),
+  const [{ wallet, rules, publications }, latest, stories, nudges, offers] = await Promise.all([
+    getStoryOptions(supabase, profile.company.id),
     queryTransactions(supabase, profile.company.id).limit(5),
     queryOwnStories(supabase, profile.company.id).limit(3),
+    supabase.rpc("my_nudges"),
+    supabase.rpc("my_offers"),
   ]);
+  if (nudges.error) throw new Error(`Could not load reminders: ${nudges.error.message}`);
+  if (offers.error) throw new Error(`Could not load offers: ${offers.error.message}`);
   if (latest.error) throw new Error(`Could not load transactions: ${latest.error.message}`);
 
   if (stories.error) throw new Error(`Could not load stories: ${stories.error.message}`);
 
   const reach = whatBalanceGets(wallet.ready_fils, publications);
-  const isLow = !wallet.is_first_topup && wallet.ready_fils < rules.low_balance_fils;
 
   return (
     <div className="flex flex-col gap-10">
       <h1 className="text-4xl break-words sm:text-5xl">Hello, {profile.company.name}</h1>
 
-      {wallet.expiring_fils > 0 && wallet.next_expiry && (
-        <Notice tone="warning">
-          {formatAed(wallet.expiring_fils)} of your credit expires soon, starting on{" "}
-          {formatDate(wallet.next_expiry)}. Use it before then to keep it.
-        </Notice>
-      )}
-      {isLow && (
-        <Notice tone="warning">
-          Your balance is low. You have less than {formatAed(rules.low_balance_fils)} ready to spend.
-        </Notice>
-      )}
+      {offers.data.map((offer) => (
+        <OfferCard key={offer.code} {...offer} />
+      ))}
+      {nudges.data
+        .filter(({ kind }) => kind !== "offer_ending")
+        .map((nudge) => (
+          <div key={nudge.kind} className="border border-accent bg-white p-4">
+            <p className="font-semibold">{nudge.title}</p>
+            <p>{nudge.body}</p>
+            <NudgeLink kind={nudge.kind} />
+          </div>
+        ))}
 
       <section className="bg-black-area p-6 text-paper sm:p-10">
         <h2 className="font-sans text-base font-semibold tracking-normal">Ready to spend</h2>

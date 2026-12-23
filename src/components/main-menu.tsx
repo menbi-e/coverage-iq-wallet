@@ -70,7 +70,7 @@ export function MainMenu({
         aria-expanded={isOpen}
         aria-controls="main-menu"
         onClick={() => setOpenedOn(isOpen ? null : pathname)}
-        className="flex min-h-11 items-center border border-ink px-4 font-semibold lg:hidden"
+        className="flex min-h-11 items-center border border-ink px-4 font-semibold xl:hidden"
       >
         {isOpen ? "Close" : "Menu"}
         {!isOpen && count > 0 && <span className="ml-2 text-accent">{count} new</span>}
@@ -78,7 +78,7 @@ export function MainMenu({
       <nav
         id="main-menu"
         aria-label="Main"
-        className={`${isOpen ? "flex" : "hidden"} w-full flex-col pt-3 lg:flex lg:w-auto lg:flex-row lg:items-center lg:gap-5 lg:pt-0`}
+        className={`${isOpen ? "flex" : "hidden"} w-full flex-col pt-3 xl:flex xl:w-auto xl:flex-row xl:items-center xl:gap-5 xl:pt-0`}
       >
         {links.map(({ href, label }) => item(href, label))}
         {hasNotifications && item("/notifications", "Notifications", count > 0 ? ` (${count})` : "")}

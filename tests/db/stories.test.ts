@@ -111,7 +111,7 @@ test("the agreed example: three requests, then one goes live", async () => {
     [client.companyId],
   ));
   expect(charged[1]).toEqual({
-    description: "Lovin Dubai: Big news (5% discount: 100 AED off)", amount_fils: aed(1_900),
+    description: "Lovin Dubai: Big news (5% discount for several stories: 100 AED off)", amount_fils: aed(1_900),
   });
   await expectHistoryAddsUp(client);
 });

@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { Notice } from "@/components/form";
 import { ReviewForm, TextField } from "@/components/review-form";
+import { TextLink } from "@/components/text-link";
 import { requireAdmin } from "@/lib/auth";
 import { formatPercent } from "@/lib/money";
+import { NUDGE_KINDS, NUDGES } from "@/lib/nudges";
 import { RULE_GROUPS, ruleInput, worstCaseBps, worstCaseWarning } from "@/lib/rules";
 import { saveRules } from "./actions";
 
@@ -10,21 +12,23 @@ export const metadata: Metadata = { title: "Rules" };
 
 export default async function RulesPage({ searchParams }: PageProps<"/admin/rules">) {
   const { supabase } = await requireAdmin();
-  const [{ saved }, { data: rules, error }] = await Promise.all([
+  const [{ saved }, { data: rules, error }, nudges] = await Promise.all([
     searchParams,
     supabase.from("settings").select("*").single(),
+    supabase.from("nudge_messages").select("*"),
   ]);
+  if (nudges.error) throw new Error(`Could not load reminders: ${nudges.error.message}`);
   if (error) throw new Error(`Could not load rules: ${error.message}`);
   const warning = worstCaseWarning(rules);
 
   return (
     <div className="flex flex-col gap-10">
-      {saved && <Notice tone="success">Saved. The new rules count from now on.</Notice>}
+      {saved && <Notice tone="success">Saved. It counts from now on.</Notice>}
       <div>
         <h1 className="text-4xl sm:text-5xl">Rules</h1>
         <p className="mt-4 max-w-xl text-muted">
-          Changes only count for new top-ups and new requests. Credit and stories that already exist keep
-          their amounts.
+          Money changes only count for new top-ups and new requests. Credit and stories that already exist
+          keep their amounts.
         </p>
       </div>
       <section className="max-w-xl border border-line bg-white p-6">
@@ -65,6 +69,26 @@ export default async function RulesPage({ searchParams }: PageProps<"/admin/rule
         ))}
         <TextField name="reason" label="Reason for the change" maxLength={500} />
       </ReviewForm>
+      <section className="max-w-xl border-t border-line pt-10">
+        <h2 className="text-2xl">Reminder messages</h2>
+        <p className="mt-2 text-muted">
+          Clients see them in the app and by email. The same one is sent at most once in 7 days, and only
+          while it is true.
+        </p>
+        <ul className="mt-6 border-t border-line">
+          {NUDGE_KINDS.map((kind) => {
+            const nudge = nudges.data.find((item) => item.kind === kind);
+            return (
+              nudge && (
+                <li key={kind} className="border-b border-line py-4">
+                  <TextLink href={`/admin/rules/nudges/${kind}`}>{NUDGES[kind].name}</TextLink>
+                  <p className="break-words">{nudge.is_on ? nudge.body : "Switched off"}</p>
+                </li>
+              )
+            );
+          })}
+        </ul>
+      </section>
     </div>
   );
 }

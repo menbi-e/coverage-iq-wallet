@@ -1,5 +1,7 @@
+import { after } from "next/server";
 import type Stripe from "stripe";
 import { syncCashRefund } from "@/lib/cash-refunds";
+import { runBackgroundWork } from "@/lib/email/send";
 import { getPayments } from "@/lib/payments";
 import { isUuid } from "@/lib/uuid";
 
@@ -21,6 +23,8 @@ export async function POST(request: Request) {
   } catch {
     return reply("Invalid signature", 400);
   }
+  // Sends the receipt or refund email once Stripe has its answer.
+  after(() => runBackgroundWork());
   if (event.livemode) return reply("Live payments are not accepted", 400);
 
   switch (event.type) {
