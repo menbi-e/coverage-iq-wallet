@@ -136,7 +136,7 @@ function AdminActions({ story }: { story: Story }) {
         </ActionForm>
       )}
       {story.status !== "requested" && (
-        <Disclosure label="Outlet didn't publish">
+        <Disclosure label="The publication didn't publish it">
           <ActionForm
             action={closeStory}
             submitLabel={`Return ${amount} to the client`}

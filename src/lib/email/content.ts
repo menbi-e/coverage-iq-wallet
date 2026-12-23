@@ -97,7 +97,7 @@ export function emailContent(email: QueuedEmail, appUrl: string): Content {
         ? ([
             ["Price", formatAed(story.price_fils ?? 0)],
             ...row(discountLabel(story), story.discount_fils && `- ${formatAed(story.discount_fils)}`),
-            [isLive ? "Deducted" : "On hold", formatAed(story.charge_fils ?? 0)],
+            [isLive ? "Charged" : "On hold", formatAed(story.charge_fils ?? 0)],
           ] as [string, string][])
         : []),
       ...row("Reason", reason),

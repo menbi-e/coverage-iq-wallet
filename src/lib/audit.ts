@@ -4,7 +4,7 @@ import { STATUS_LABELS, TIERS } from "./stories";
 import type { AuditAction, Json } from "./supabase/types";
 
 export const AUDIT_ACTIONS: Record<AuditAction, string> = {
-  story_logged: "Logged a placement",
+  story_logged: "Logged a story",
   story_moved: "Moved a story forward",
   story_closed: "Ended a story",
   story_refunded: "Refunded a live story",

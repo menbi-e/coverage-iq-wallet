@@ -26,7 +26,7 @@ export function PlacementForm({
   const isOtherPrice = publication && price !== "" && parseAed(price) !== publication.price_fils;
 
   return (
-    <ReviewForm action={logPlacement} submitLabel="Check the placement">
+    <ReviewForm action={logPlacement} submitLabel="Check the story">
       <input type="hidden" name="story_id" value={id} />
       <SelectField name="company_id" label="Client" defaultValue={companyId}>
         <option value="">Choose one</option>

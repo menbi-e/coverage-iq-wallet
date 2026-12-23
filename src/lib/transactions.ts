@@ -7,7 +7,7 @@ export type Transaction = Database["public"]["Tables"]["transactions"]["Row"];
 export const TRANSACTION_TYPES: Record<TransactionType, { label: string; sign: 1 | 0 | -1 }> = {
   topup: { label: "Top-up", sign: 1 },
   hold: { label: "Put on hold", sign: 0 },
-  release: { label: "Hold released", sign: 0 },
+  release: { label: "Returned to balance", sign: 0 },
   deduct: { label: "Charged", sign: -1 },
   refund: { label: "Refund", sign: 1 },
   expire: { label: "Expired", sign: -1 },

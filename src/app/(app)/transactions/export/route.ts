@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { requireClient } from "@/lib/auth";
 import { toCsv } from "@/lib/csv";
 import { formatDateTime } from "@/lib/dates";
+import { isTooMany, TOO_MANY } from "@/lib/limits";
 import { plainAed } from "@/lib/money";
 import { readFilters, TRANSACTION_TYPES } from "@/lib/transactions";
 import { queryTransactions } from "@/lib/transactions-query";
@@ -24,6 +25,7 @@ const HEADINGS = [
 
 export async function GET(request: NextRequest) {
   const { supabase, profile } = await requireClient();
+  if (await isTooMany("export", profile.id)) return new Response(TOO_MANY, { status: 429 });
   const filters = readFilters(Object.fromEntries(request.nextUrl.searchParams));
   const rows = [HEADINGS];
 

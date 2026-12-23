@@ -36,7 +36,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       <SiteHeader home={links[0].href}>
         <MainMenu links={links} unread={isAdmin ? null : await countUnread(supabase)} />
       </SiteHeader>
-      <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-12 sm:px-8 sm:py-16">
+      <main id="content" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-5 py-12 sm:px-8 sm:py-16">
         {children}
       </main>
     </>

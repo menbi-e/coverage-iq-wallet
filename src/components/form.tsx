@@ -1,7 +1,7 @@
 "use client";
 
 import type { ComponentProps, ReactNode } from "react";
-import { useActionState, useId } from "react";
+import { useActionState, useEffect, useId, useRef } from "react";
 import { useFormStatus } from "react-dom";
 import type { FormState } from "@/lib/form";
 import { Button } from "./button";
@@ -32,9 +32,10 @@ export function ActionForm({
   children?: ReactNode;
 }) {
   const [state, formAction] = useActionState(action, {});
+  const form = useFocusOnProblem(state);
 
   return (
-    <form action={formAction} noValidate className="flex flex-col gap-6">
+    <form ref={form} action={formAction} noValidate className="flex flex-col gap-6">
       {state.error && <Notice tone="error">{state.error}</Notice>}
       {state.success && <Notice tone="success">{state.success}</Notice>}
       {fields.map(({ defaultValue, ...field }) => (
@@ -49,6 +50,15 @@ export function ActionForm({
       <SubmitButton label={submitLabel} pendingLabel={pendingLabel} variant={submitVariant} />
     </form>
   );
+}
+
+/** After sending, puts the cursor in the first field with a problem. */
+export function useFocusOnProblem(state: FormState) {
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (state.fieldErrors) form.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
+  }, [state]);
+  return form;
 }
 
 function Field({ name, label, hint, error, type = "text", ...input }: FieldProps & { error?: string }) {

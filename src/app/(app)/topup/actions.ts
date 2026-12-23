@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import type Stripe from "stripe";
 import { requireClient } from "@/lib/auth";
 import { readText, type FormState } from "@/lib/form";
+import { isTooMany, TOO_MANY } from "@/lib/limits";
 import { formatAed, parseWholeAed, topupAmountProblem } from "@/lib/money";
 import { getPayments } from "@/lib/payments";
 import { getWallet } from "@/lib/wallet";
@@ -21,6 +22,8 @@ export async function startTopup(_: FormState, formData: FormData): Promise<Form
   const amount = parseWholeAed(readText(formData, "amount"));
   const problem = topupAmountProblem(amount, rules, wallet.is_first_topup);
   if (problem || amount === null) return { error: problem ?? TRY_AGAIN };
+
+  if (await isTooMany("topup", profile.id)) return { error: TOO_MANY };
 
   // The database works out every amount itself. The total the person saw is only
   // used to stop if it no longer matches.

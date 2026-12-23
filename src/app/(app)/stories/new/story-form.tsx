@@ -3,7 +3,7 @@
 import { startTransition, useActionState, useState, useTransition, type ReactNode } from "react";
 import { AmountRow } from "@/components/amount-row";
 import { Button } from "@/components/button";
-import { Notice } from "@/components/form";
+import { Notice, useFocusOnProblem } from "@/components/form";
 import { INPUT } from "@/components/input-style";
 import { formatAed, formatPercent, type MoneyRules } from "@/lib/money";
 import { canUseFreeFeature, type Reward } from "@/lib/rewards";
@@ -86,9 +86,11 @@ export function StoryForm({
   const charge = quote ? (isFree ? 0 : quote.chargeFils) : 0;
   const shortfall = charge - wallet.ready_fils;
   const errors = state.fieldErrors ?? {};
+  const form = useFocusOnProblem(state);
 
   return (
     <form
+      ref={form}
       onSubmit={(event) => {
         event.preventDefault();
         if (isWaiting) {

@@ -8,7 +8,9 @@ import { collectErrors, readText, type FormState } from "@/lib/form";
 import { formatPercent, parseAed } from "@/lib/money";
 import { isUuid } from "@/lib/uuid";
 
-const readCount = (text: string) => (/^[1-9]\d{0,5}$/.test(text) ? Number(text) : null);
+const MAX_USES = 100_000;
+const readCount = (text: string) =>
+  /^[1-9]\d{0,5}$/.test(text) && Number(text) <= MAX_USES ? Number(text) : null;
 
 export async function savePromo(_: FormState, formData: FormData): Promise<FormState> {
   const { supabase, adminId, db, isConfirmed } = await adminAction(formData);
@@ -53,7 +55,7 @@ export async function savePromo(_: FormState, formData: FormData): Promise<FormS
         : endsAt !== old?.ends_at && Date.parse(endsAt) <= Date.now()
           ? "This time has already passed."
           : undefined,
-    max_uses: maxUses ? undefined : "Please enter a whole number, like 50.",
+    max_uses: maxUses ? undefined : "Please enter a whole number up to 100,000.",
     max_uses_per_client: !perClient
       ? "Please enter a whole number, like 1."
       : maxUses && perClient > maxUses

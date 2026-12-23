@@ -90,6 +90,6 @@ export async function checkRefund(_: FormState, formData: FormData): Promise<For
   const status = refund.status === "processing" ? await sendCashRefund(payments, refund, { isRetry: true }) : refund.status;
   finish(null);
   return status === "processing"
-    ? { success: "Stripe is still working on it. The credit stays set aside until it answers." }
+    ? { success: "Stripe is still working on it. The credit stays on hold until it answers." }
     : {};
 }
