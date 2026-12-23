@@ -35,7 +35,8 @@ export default async function RulesPage({ searchParams }: PageProps<"/admin/rule
         <h2 className="text-lg">Worst case total discount</h2>
         <p className="mt-2 font-heading text-4xl font-semibold">{formatPercent(worstCaseBps(rules))}</p>
         <p className="mt-2 text-sm text-muted">
-          The largest bonus plus the highest discount allowed. We warn you above 20%.
+          The most you give away on one top-up: its bonus, the invite rewards of both sides if it is a first
+          one, and the highest discount allowed. We warn you above 20%.
         </p>
         {warning && (
           <div className="mt-4">

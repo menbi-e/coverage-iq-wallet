@@ -36,7 +36,12 @@ export default async function TransactionsPage({ searchParams }: PageProps<"/tra
 
   return (
     <div className="flex flex-col gap-10">
-      <h1 className="text-4xl sm:text-5xl">Transactions</h1>
+      <div className="flex flex-wrap items-end justify-between gap-6">
+        <h1 className="text-4xl sm:text-5xl">Transactions</h1>
+        <ButtonLink href="/transactions/statement" variant="outline" className="w-full sm:w-auto">
+          Monthly statement
+        </ButtonLink>
+      </div>
 
       <Form
         key={query.toString()}

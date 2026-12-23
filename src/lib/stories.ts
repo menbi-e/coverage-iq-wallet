@@ -136,6 +136,10 @@ export function notificationText(
       return { title: "Refund request declined", text: `The agency declined your refund request for ${outlet}. The credit is still yours to spend.` };
     case "refund_paid":
       return { title: "Refund sent", text: `${amount}, including VAT, is on its way to the card you paid with.` };
+    case "referral_reward":
+      return { title: "Invite reward added", text: `${amount} of bonus credit was added to your balance.` };
+    case "referral_removed":
+      return { title: "Invite reward removed", text: `${amount} of unused bonus credit was removed, because the invite no longer counts.` };
     case "refund_failed":
       return { title: "Refund didn't go through", text: `${amount} is back in your balance. The agency will look at it again.` };
   }
@@ -153,6 +157,7 @@ export function whatBalanceGets(readyFils: number, publications: Publication[]) 
 }
 
 const PROBLEMS: Record<string, string> = {
+  invalid_results: "Please check the reach and its source. A reach needs a source.",
   publication_unavailable: "This publication isn't available any more. Please choose another one.",
   nothing_included_left: "You have none of those left. Please choose another option.",
   price_changed: "The price has just changed. Please check the new amount and try again.",

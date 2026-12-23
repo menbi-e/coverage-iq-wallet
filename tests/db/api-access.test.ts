@@ -27,7 +27,7 @@ async function signUp(): Promise<Person & { api: SupabaseClient }> {
 }
 
 const TABLES = ["topups", "credit_parts", "transactions", "stories", "refund_requests", "notifications"];
-const ADMIN_TABLES = ["audit_log", "adjustments", "story_refunds", "cash_refunds", "promo_codes"];
+const ADMIN_TABLES = ["audit_log", "adjustments", "story_refunds", "cash_refunds", "promo_codes", "referrals"];
 let alice: Awaited<ReturnType<typeof signUp>>;
 let bob: Awaited<ReturnType<typeof signUp>>;
 let admin: Awaited<ReturnType<typeof signUp>>;
@@ -83,7 +83,7 @@ test("clients read their own wallet and nobody else's", async () => {
 test("visitors who aren't logged in get nothing", async () => {
   for (const table of [...TABLES, "settings", "publications", "holds", "hold_parts", ...ADMIN_TABLES])
     expect((await connect().from(table).select("*")).error?.code).toBe("42501");
-  for (const name of ["my_wallet", "my_story_terms", "stories_needing_action", "search_stories", "admin_overview", "clients_running_low", "my_offers", "my_nudges"])
+  for (const name of ["my_wallet", "my_story_terms", "stories_needing_action", "search_stories", "admin_overview", "clients_running_low", "my_offers", "my_nudges", "my_invites", "my_badges"])
     expect((await connect().rpc(name)).error?.code).toBe("42501");
 });
 
@@ -163,6 +163,11 @@ test("no logged-in user can call a function that changes a balance", async () =>
     ["save_nudge", {
       p_admin_id: admin.id, p_kind: "low_balance", p_version: 1, p_is_on: true, p_title: "x", p_body: "x", p_reason: "x",
     }],
+    ["invite_offer", { p_code: "x" }],
+    ["save_story_results", {
+      p_admin_id: admin.id, p_story_id: aliceStory, p_reach: 1, p_source: "x", p_screenshot_path: null,
+      p_remove_screenshot: false,
+    }],
     ["count_try", { p_key: "x", p_max: 1, p_seconds: 1 }],
     ["run_nudges", {}],
     ["emails_due", {}],
@@ -183,8 +188,9 @@ test("no logged-in user can call a function that changes a balance", async () =>
   );
   expect(reachable.map((row) => row.proname)).toEqual([
     "admin_giveaways", "admin_overview", "check_promo", "client_rewards", "client_story_terms",
-    "clients_running_low", "email_health", "my_nudges", "my_offers", "my_refund_preview", "my_story_terms",
-    "my_wallet", "promo_uses", "refund_request_lines", "search_clients", "search_stories", "stories_needing_action",
+    "clients_running_low", "email_health", "my_badges", "my_invites", "my_nudges", "my_offers", "my_refund_preview", "my_story_terms",
+    "my_wallet", "promo_uses", "refund_invite_credit", "refund_request_lines", "search_clients", "search_stories",
+    "statement_data", "stories_needing_action",
   ]);
 });
 
@@ -204,6 +210,7 @@ test("admins see balances and the low-balance flag, clients get no list", async 
   expect(await find(alice)).toMatchObject([{ ready_fils: aed(22_000), held_fils: aed(5_000), is_low: false }]);
   expect(await find(bob)).toMatchObject([{ ready_fils: 0, held_fils: 0, is_low: true }]);
   expect((await alice.api.rpc("search_clients")).data).toEqual([]);
+  expect(await find(alice)).toMatchObject([{ tier: null }]);
 });
 
 test("one client can't find another's stories, and admins don't see drafts", async () => {

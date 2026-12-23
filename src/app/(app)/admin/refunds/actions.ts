@@ -27,6 +27,13 @@ export async function approveRefund(_: FormState, formData: FormData): Promise<F
     if (error) return BROKEN;
     if (!lines.length)
       return { error: "There is no unused paid credit left to refund for this story. You can decline the request." };
+    const { data: request } = await supabase
+      .from("refund_requests")
+      .select("story_id")
+      .eq("id", requestId)
+      .single();
+    const invite = request && (await supabase.rpc("refund_invite_credit", { p_story_id: request.story_id }));
+    if (!invite || invite.error) return BROKEN;
     const sum = (key: "paid_fils" | "vat_fils" | "bonus_fils") =>
       lines.reduce((total, line) => total + line[key], 0);
     const total = sum("paid_fils") + sum("vat_fils");
@@ -41,6 +48,11 @@ export async function approveRefund(_: FormState, formData: FormData): Promise<F
           ["Leaves the wallet", formatAed(sum("paid_fils") + sum("bonus_fils"))],
         ],
         warnings: [
+          ...(invite.data > 0
+            ? [
+                `This is the client's first top-up and it came with an invite. ${formatAed(invite.data)} of their unused invite reward is removed too, and what is unused of the reward for the client who invited them.`,
+              ]
+            : []),
           "The money goes back through Stripe, in test mode. If Stripe refuses, the credit returns to the wallet.",
         ],
         confirm: `Pay back ${formatAed(total)}`,

@@ -2,12 +2,16 @@ import type { Metadata } from "next";
 import { ButtonLink } from "@/components/button";
 import { NudgeLink } from "@/components/nudge-link";
 import { OfferCard } from "@/components/offer-card";
+import { RewardProgress } from "@/components/reward-progress";
 import { StoryList } from "@/components/story-list";
 import { TextLink } from "@/components/text-link";
 import { TransactionList } from "@/components/transaction-list";
 import { requireClient } from "@/lib/auth";
+import { formatDate } from "@/lib/dates";
 import { formatAed } from "@/lib/money";
+import { queryNotifications, showNotifications } from "@/lib/notifications";
 import { queryOwnStories, toListItem } from "@/lib/own-stories";
+import { REWARD_TIERS, rewardProgress } from "@/lib/rewards";
 import { TIERS, whatBalanceGets } from "@/lib/stories";
 import { getStoryOptions } from "@/lib/story-options";
 import { queryTransactions } from "@/lib/transactions-query";
@@ -16,19 +20,23 @@ export const metadata: Metadata = { title: "Home" };
 
 export default async function HomePage() {
   const { supabase, profile } = await requireClient();
-  const [{ wallet, rules, publications }, latest, stories, nudges, offers] = await Promise.all([
+  const [{ wallet, rules, publications, rewards }, latest, stories, nudges, offers, news] = await Promise.all([
     getStoryOptions(supabase, profile.company.id),
     queryTransactions(supabase, profile.company.id).limit(5),
     queryOwnStories(supabase, profile.company.id).limit(3),
     supabase.rpc("my_nudges"),
     supabase.rpc("my_offers"),
+    queryNotifications(supabase, profile.company.id).limit(3),
   ]);
+  if (news.error) throw new Error(`Could not load notifications: ${news.error.message}`);
   if (nudges.error) throw new Error(`Could not load reminders: ${nudges.error.message}`);
   if (offers.error) throw new Error(`Could not load offers: ${offers.error.message}`);
   if (latest.error) throw new Error(`Could not load transactions: ${latest.error.message}`);
 
   if (stories.error) throw new Error(`Could not load stories: ${stories.error.message}`);
 
+  const { current } = rewardProgress(rewards);
+  const notifications = showNotifications(news.data, nudges.data);
   const reach = whatBalanceGets(wallet.ready_fils, publications);
 
   return (
@@ -70,6 +78,43 @@ export default async function HomePage() {
         </ButtonLink>
         <p className="mt-6 text-paper/75">Your credit stays yours until your story is live.</p>
       </section>
+
+      <div className="grid gap-10 lg:grid-cols-2">
+        <section className="border border-line p-6 sm:p-8">
+          <div className="flex flex-wrap items-center justify-between gap-x-6">
+            <h2 className="text-2xl">Rewards</h2>
+            <TextLink href="/rewards">See your rewards</TextLink>
+          </div>
+          <p className="mt-2 text-muted">
+            {current ? `You are on the ${REWARD_TIERS[current.tier]} tier.` : "You have no tier yet."}
+          </p>
+          <RewardProgress rewards={rewards} />
+        </section>
+        <section className="border border-line p-6 sm:p-8">
+          <div className="flex flex-wrap items-center justify-between gap-x-6">
+            <h2 className="text-2xl">Latest notifications</h2>
+            <TextLink href="/notifications">See all</TextLink>
+          </div>
+          {notifications.length > 0 ? (
+            <ul className="mt-4 border-t border-line">
+              {notifications.map((item) => (
+                <li key={item.id} className="border-b border-line py-4">
+                  <h3 className="font-sans text-base font-semibold tracking-normal">
+                    {item.title}
+                    {!item.read_at && <span className="ml-2 text-sm text-accent">New</span>}
+                  </h3>
+                  <p className="break-words">{item.text}</p>
+                  <p className="text-sm text-muted">{formatDate(item.created_at)}</p>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-4 text-muted">
+              Nothing yet. We&apos;ll tell you here when a story moves forward.
+            </p>
+          )}
+        </section>
+      </div>
 
       {stories.data.length > 0 && (
         <section>

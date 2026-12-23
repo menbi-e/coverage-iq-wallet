@@ -45,6 +45,17 @@ PR clients load AED credit, request stories in the media, and are charged only w
 - Vercel also calls `/api/emails` once a day (`vercel.json`), at about 10:00 in Dubai, for reminders and retries on quiet days.
 - Without `SMTP_USER` and `SMTP_APP_PASSWORD` no emails are sent and everything else works. Emails that waited too long are dropped: 14 days for receipts and refunds, 3 days for the rest.
 
+## How the extras work
+
+They are in `supabase/migrations/20261227120000_extras.sql`.
+
+- Invite rewards are decided inside `add_topup`, when a new client's first top-up is paid, so a payment that arrives twice can't pay twice. They are bonus credit. The amounts and limits are on the Rules page.
+- A new client doesn't count if they share a company email domain, a company name or an inbox with the inviter or with an existing client. Free email domains, like Gmail, are compared by the full address.
+- When that first top-up is paid back in cash, unused rewards are removed from both. Credit on hold is removed if it comes back later. If Stripe takes a finished refund back afterwards, the reward isn't given again by itself.
+- Statements add up the transaction history by month, in Dubai time. If the sum isn't exactly the balance in the history, the page shows an error instead of a wrong number. The PDF uses the fonts in `src/assets/fonts`, which are free to use (see the license files there).
+- Screenshots are in the private storage bucket `story-screenshots`, which the migration makes. PNG, JPG or WebP, up to 4 MB. They only open through the app, after the database has checked who asks.
+- Badges and streaks are counted from the live stories every time. Nothing is stored.
+
 ## How the app is protected
 
 - Every page has a content policy (`src/proxy.ts`), so only our own scripts run. The other security headers are in `next.config.ts`.

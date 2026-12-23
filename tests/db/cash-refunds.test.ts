@@ -244,7 +244,8 @@ test("overview totals match the balances, from the history alone", async () => {
   expect([o.held_fils, o.owed_paid_fils, o.owed_bonus_fils]).toEqual([o.held, o.paid, o.bonus]);
   expect(
     o.loaded_paid_fils + o.loaded_bonus_fils + o.added_fils - o.removed_fils - o.used_paid_fils -
-      o.used_bonus_fils - o.expired_fils - o.cash_paid_fils - o.cash_bonus_fils,
+      o.used_bonus_fils - o.expired_fils - o.cash_paid_fils - o.cash_bonus_fils +
+      o.referral_fils - o.referral_removed_fils,
   ).toBe(o.owed_paid_fils + o.owed_bonus_fils);
   expect(o.cash_paid_fils).toBeGreaterThanOrEqual(aed(4_000));
 });

@@ -14,6 +14,7 @@ import { readyFeatures, REWARD_TIERS, rewardProgress } from "@/lib/rewards";
 import { formatAed, receiptName } from "@/lib/money";
 import { queryOwnStories, toListItem } from "@/lib/own-stories";
 import { queryTransactions } from "@/lib/transactions-query";
+import type { Database } from "@/lib/supabase/types";
 import { isUuid } from "@/lib/uuid";
 
 export const metadata: Metadata = { title: "Client" };
@@ -26,7 +27,7 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/a
   if (!isUuid(id)) notFound();
   const page = readPage(pageText);
 
-  const [company, credit, stories, transactions, rewards] = await Promise.all([
+  const [company, credit, stories, transactions, rewards, invite] = await Promise.all([
     supabase
       .from("profiles")
       .select("full_name, email, created_at, company:companies!inner(name)")
@@ -38,7 +39,13 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/a
     queryOwnStories(supabase, id).limit(10),
     queryTransactions(supabase, id).range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1),
     supabase.rpc("client_rewards", { p_company_id: id }),
+    supabase
+      .from("referrals")
+      .select("*, inviter:companies!referrals_referrer_company_id_fkey(name)")
+      .eq("new_company_id", id)
+      .maybeSingle(),
   ]);
+  if (invite.error) throw new Error(`Could not load invite: ${invite.error.message}`);
   if (company.error) throw new Error(`Could not load client: ${company.error.message}`);
   if (!company.data) notFound();
   if (stories.error) throw new Error(`Could not load stories: ${stories.error.message}`);
@@ -61,6 +68,11 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/a
           {client.full_name}, {client.email}
         </p>
         <p className="text-sm text-muted">Joined {formatDate(client.created_at)}</p>
+        {invite.data && (
+          <p className="text-sm break-words text-muted">
+            Invited by {invite.data.inviter.name}. {inviteStatus(invite.data)}
+          </p>
+        )}
         <div className="mt-6 flex flex-col gap-4 sm:flex-row">
           <ButtonLink href={`/admin/stories/new?client=${id}`}>Log a story</ButtonLink>
           <ButtonLink href={`/admin/clients/${id}/adjust`} variant="outline">
@@ -103,7 +115,7 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/a
               <li key={part.id} className="border border-line p-6">
                 <h3 className="text-lg">
                   {part.kind === "paid" ? "Paid credit" : "Bonus credit"}
-                  {part.adjustment_id && ", added by the agency"}
+                  {part.adjustment_id && (part.is_referral ? ", from an invite" : ", added by the agency")}
                 </h3>
                 <p className="text-sm text-muted">
                   {part.topup?.receipt_number && `${receiptName(part.topup.receipt_number)}, `}
@@ -163,4 +175,21 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/a
       </section>
     </div>
   );
+}
+
+const NOT_COUNTED = {
+  known_client: "Looks like a client you already had.",
+  small_topup: "The first top-up was too small.",
+  switched_off: "Invite rewards were switched off.",
+  inviter_gone: "The one who invited them is no client any more.",
+};
+
+function inviteStatus(invite: Database["public"]["Tables"]["referrals"]["Row"]): string {
+  if (invite.status === "waiting") return "No reward yet: it comes with their first top-up.";
+  if (invite.not_counted_reason) return `No reward. ${NOT_COUNTED[invite.not_counted_reason]}`;
+  if (invite.removed_at) return "The first top-up was paid back, so unused rewards were removed.";
+  const amount = formatAed(invite.reward_fils ?? 0);
+  return invite.referrer_rewarded
+    ? `Both got ${amount}.`
+    : `This client got ${amount}. The other one had reached the yearly limit.`;
 }

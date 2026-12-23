@@ -114,12 +114,16 @@ export async function askForRefund(_: FormState, formData: FormData): Promise<Fo
   const { supabase } = await requireClient();
   const storyId = readText(formData, "story_id");
   if (!isUuid(storyId)) return { error: BROKEN };
-  const { data, error } = await supabase.rpc("my_refund_preview", { p_story_id: storyId }).single();
-  if (error) return { error: BROKEN };
+  const [{ data, error }, invite] = await Promise.all([
+    supabase.rpc("my_refund_preview", { p_story_id: storyId }).single(),
+    supabase.rpc("refund_invite_credit", { p_story_id: storyId }),
+  ]);
+  if (error || invite.error) return { error: BROKEN };
+  const inviteFils = invite.data;
   if (data.paid_fils === 0)
     return { error: "There is no unused paid credit left to refund for this story." };
 
-  const expected = `${data.paid_fils} ${data.bonus_fils}`;
+  const expected = `${data.paid_fils} ${data.bonus_fils} ${inviteFils}`;
   // Also shown again when the amounts changed after the first look.
   if (readText(formData, "step") !== "confirm" || readText(formData, "expected") !== expected)
     return {
@@ -130,12 +134,16 @@ export async function askForRefund(_: FormState, formData: FormData): Promise<Fo
           ["VAT you get back", formatAed(data.vat_fils)],
           ["Back to your card", formatAed(data.paid_fils + data.vat_fils)],
           ["Bonus you lose", data.bonus_fils ? formatAed(data.bonus_fils) : "None"],
+          ...(inviteFils ? [["Invite reward you lose", formatAed(inviteFils)] as [string, string]] : []),
         ],
         warnings: [
           ...(data.bonus_fils
             ? [
                 `If the agency approves, your ${formatAed(data.bonus_fils)} of unused bonus from that top-up will be removed. You can't get it back.`,
               ]
+            : []),
+          ...(inviteFils
+            ? [`Your ${formatAed(inviteFils)} of unused invite reward will be removed too, because it came with that top-up.`]
             : []),
           "These are the amounts now. Your credit stays in your wallet until the agency answers.",
         ],

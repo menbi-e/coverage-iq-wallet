@@ -12,7 +12,9 @@ export type TransactionType =
   | "adjust_add"
   | "adjust_remove"
   | "cash_refund"
-  | "cash_refund_returned";
+  | "cash_refund_returned"
+  | "referral_add"
+  | "referral_remove";
 
 export type PublicationTier = "tier_1" | "business" | "digital";
 
@@ -45,7 +47,9 @@ export type NotificationKind =
   | "refund_declined"
   | "refund_paid"
   | "refund_failed"
-  | "nudge";
+  | "nudge"
+  | "referral_reward"
+  | "referral_removed";
 
 export type NudgeKind = "tier_close" | "low_balance" | "credit_expiring" | "offer_ending";
 
@@ -70,7 +74,10 @@ export type AuditAction =
   | "rules_changed"
   | "promo_added"
   | "promo_changed"
-  | "nudge_changed";
+  | "nudge_changed"
+  | "story_results"
+  | "referral_rewarded"
+  | "referral_removed";
 
 export type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
 
@@ -125,6 +132,9 @@ type StoryRow = {
   promo_code: string | null;
   promo_id: string | null;
   free_feature_tier: RewardTier | null;
+  reach_estimate: number | null;
+  reach_source: string | null;
+  screenshot_path: string | null;
 };
 
 /** One line per tier. `available` is 0 while the tier isn't reached. */
@@ -188,6 +198,9 @@ type SettingsRow = {
   free_digital_max_fils: number;
   free_business_max_fils: number;
   offer_ending_hours: number;
+  referral_reward_fils: number;
+  referral_min_topup_fils: number;
+  referral_max_per_year: number;
   version: number;
 };
 
@@ -234,7 +247,7 @@ export type Database = {
   public: {
     Tables: {
       companies: {
-        Row: { id: string; name: string; created_at: string };
+        Row: { id: string; name: string; created_at: string; invite_code: string };
         Insert: never;
         Update: { name?: string };
         Relationships: [];
@@ -268,6 +281,32 @@ export type Database = {
           },
         ];
       };
+      referrals: {
+        Row: {
+          id: string;
+          referrer_company_id: string;
+          new_company_id: string;
+          status: "waiting" | "rewarded" | "not_counted";
+          not_counted_reason: "known_client" | "small_topup" | "switched_off" | "inviter_gone" | null;
+          topup_id: string | null;
+          reward_fils: number | null;
+          referrer_rewarded: boolean;
+          created_at: string;
+          decided_at: string | null;
+          removed_at: string | null;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [
+          {
+            foreignKeyName: "referrals_referrer_company_id_fkey";
+            columns: ["referrer_company_id"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       settings: {
         Row: SettingsRow;
         Insert: never;
@@ -288,6 +327,7 @@ export type Database = {
           topup_id: string | null;
           adjustment_id: string | null;
           kind: "paid" | "bonus";
+          is_referral: boolean;
           original_fils: number;
           available_fils: number;
           held_fils: number;
@@ -488,6 +528,7 @@ export type Database = {
           ready_fils: number;
           held_fils: number;
           is_low: boolean;
+          tier: RewardTier | null;
         }[];
       };
       admin_overview: {
@@ -505,7 +546,9 @@ export type Database = {
           | "expired_fils"
           | "cash_paid_fils"
           | "cash_bonus_fils"
-          | "discounts_fils",
+          | "discounts_fils"
+          | "referral_fils"
+          | "referral_removed_fils",
           number
         >[];
       };
@@ -562,6 +605,26 @@ export type Database = {
         Args: { p_story_id: string };
         Returns: { paid_fils: number; vat_fils: number; bonus_fils: number }[];
       };
+      my_invites: {
+        Args: Record<never, never>;
+        Returns: {
+          invite_code: string;
+          joined: number;
+          rewards_this_year: number;
+          own_invite: "waiting" | "rewarded" | "not_counted" | null;
+        }[];
+      };
+      my_badges: {
+        Args: Record<never, never>;
+        Returns: {
+          live_stories: number;
+          publication_tiers: PublicationTier[];
+          streak: number;
+          best_streak: number;
+        }[];
+      };
+      statement_data: { Args: { p_company_id: string; p_month: string }; Returns: Json };
+      refund_invite_credit: { Args: { p_story_id: string }; Returns: number };
       my_nudges: {
         Args: Record<never, never>;
         Returns: { kind: NudgeKind; key: string; title: string; body: string }[];
@@ -760,6 +823,21 @@ export type Database = {
           p_reason: string;
         };
         Returns: undefined;
+      };
+      invite_offer: {
+        Args: { p_code: string };
+        Returns: { reward_fils: number; min_topup_fils: number }[];
+      };
+      save_story_results: {
+        Args: {
+          p_admin_id: string;
+          p_story_id: string;
+          p_reach: number | null;
+          p_source: string | null;
+          p_screenshot_path: string | null;
+          p_remove_screenshot: boolean;
+        };
+        Returns: string | null;
       };
       count_try: { Args: { p_key: string; p_max: number; p_seconds: number }; Returns: boolean };
       run_nudges: { Args: Record<never, never>; Returns: undefined };

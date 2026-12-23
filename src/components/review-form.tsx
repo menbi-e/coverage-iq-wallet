@@ -103,12 +103,15 @@ export function ReviewForm({
 
 type FieldProps = { name: string; label: string; hint?: string };
 
-function FieldBox({
+export function FieldBox({
   name,
   label,
   hint,
+  problem,
   children,
 }: FieldProps & {
+  /** Found in the browser, before sending. */
+  problem?: string;
   children: (props: {
     id: string;
     name: string;
@@ -118,7 +121,8 @@ function FieldBox({
   }) => ReactNode;
 }) {
   const id = useId();
-  const error = useContext(Errors)[name];
+  const sent = useContext(Errors)[name];
+  const error = problem ?? sent;
   const describedBy = [error && `${id}-error`, hint && `${id}-hint`].filter(Boolean).join(" ");
   return (
     <div className="flex min-w-0 flex-col gap-2">

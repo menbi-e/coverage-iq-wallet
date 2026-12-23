@@ -7,6 +7,7 @@ import { ActionForm, Notice } from "@/components/form";
 import { ReviewForm } from "@/components/review-form";
 import { OutsideLink, StoryDetails } from "@/components/story-details";
 import { StatusTag } from "@/components/story-list";
+import { StoryResults } from "@/components/story-results";
 import { StorySteps } from "@/components/story-steps";
 import { TextLink } from "@/components/text-link";
 import { requireClient } from "@/lib/auth";
@@ -54,6 +55,7 @@ export default async function StoryPage({ params }: PageProps<"/stories/[id]">) 
       {story.status === "draft" && <DraftActions story={story} supabase={supabase} />}
       {story.ended_by === "outlet" && <AfterNotPublished story={story} supabase={supabase} />}
       {story.status !== "draft" && <StorySteps story={story} />}
+      <StoryResults story={story} />
       <StoryDetails story={story} />
 
       {story.status === "requested" && (

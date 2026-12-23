@@ -56,6 +56,8 @@ export default async function OverviewPage() {
   const sums: [string, number][] = [
     ["Paid credit loaded", o.loaded_paid_fils],
     ["Bonus with top-ups", o.loaded_bonus_fils],
+    ["Invite rewards", o.referral_fils],
+    ["Invite rewards removed", -o.referral_removed_fils],
     ["Added by you", o.added_fils],
     ["Removed by you", -o.removed_fils],
     ["Used for live stories", -(o.used_paid_fils + o.used_bonus_fils)],
@@ -114,6 +116,10 @@ export default async function OverviewPage() {
           <dl className="mt-6">
             <AmountRow label="Bonus with top-ups" value={formatAed(o.loaded_bonus_fils)} />
             <AmountRow label="Bonus credit added by you" value={formatAed(o.added_fils)} />
+            <AmountRow
+              label="Invite rewards, without removed ones"
+              value={formatAed(o.referral_fils - o.referral_removed_fils)}
+            />
             <AmountRow label="Discounts for several stories" value={formatAed(given.volume_discounts_fils)} />
             <AmountRow label="Promo code discounts" value={formatAed(given.promo_discounts_fils)} />
             <AmountRow label={`Free features (${given.free_features})`} value={formatAed(given.free_features_fils)} />
@@ -123,6 +129,8 @@ export default async function OverviewPage() {
               value={formatAed(
                 o.loaded_bonus_fils +
                   o.added_fils +
+                  o.referral_fils -
+                  o.referral_removed_fils +
                   given.volume_discounts_fils +
                   given.promo_discounts_fils +
                   given.free_features_fils,

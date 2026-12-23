@@ -12,7 +12,7 @@
     "additional_redirect_urls": ["http://localhost:3000/**"]
   },
   "studio": { "enabled": false },
-  "storage": { "enabled": false },
+  "storage": { "enabled": true },
   "realtime": { "enabled": false },
   "edge_runtime": { "enabled": false },
   "analytics": { "enabled": false }

@@ -13,6 +13,7 @@ import {
   readText,
   type FormState,
 } from "@/lib/form";
+import { isInviteCode } from "@/lib/invites";
 import { isTooMany, TOO_MANY, visitorAddress } from "@/lib/limits";
 import { createClient } from "@/lib/supabase/server";
 
@@ -43,11 +44,17 @@ export async function signUp(_: FormState, formData: FormData): Promise<FormStat
 
   if (await isTooMany("signup", await visitorAddress())) return { error: TOO_MANY, values };
 
+  // The database checks the code itself. A wrong one never stops the sign-up.
+  const inviteCode = readText(formData, "invite_code");
   const { data, error } = await supabase.auth.signUp({
     email: values.email,
     password,
     options: {
-      data: { full_name: values.full_name, company_name: values.company_name },
+      data: {
+        full_name: values.full_name,
+        company_name: values.company_name,
+        ...(isInviteCode(inviteCode) && { invite_code: inviteCode }),
+      },
       emailRedirectTo: await confirmUrl("/home"),
     },
   });

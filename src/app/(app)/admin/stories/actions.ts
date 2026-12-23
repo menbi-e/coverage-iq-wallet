@@ -1,14 +1,17 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { adminAction, BROKEN, checkReason, finish, NO_KEY } from "@/lib/admin-actions";
 import { getClientCredit } from "@/lib/client-credit";
 import { checkLink, collectErrors, readText, type FormState } from "@/lib/form";
+import { IMAGE_TYPES, imageExtension, MAX_IMAGE_BYTES } from "@/lib/images";
 import { formatAed, parseAed } from "@/lib/money";
 import { discountWhy, isStatus, quoteStory, STATUS_LABELS, storyProblem } from "@/lib/stories";
 import { createServiceClient } from "@/lib/supabase/service";
+import { SCREENSHOTS } from "@/lib/screenshots";
 import { isUuid } from "@/lib/uuid";
 
 type Db = NonNullable<ReturnType<typeof createServiceClient>>;
@@ -237,4 +240,69 @@ export async function logPlacement(_: FormState, formData: FormData): Promise<Fo
   const problem = finish(error);
   if (problem) return problem;
   redirect(`/admin/stories/${id}?saved=1`);
+}
+
+/** The estimated reach and the screenshot of a live story. */
+export async function saveResults(_: FormState, formData: FormData): Promise<FormState> {
+  const { adminId, db } = await adminAction(formData);
+  const storyId = readText(formData, "story_id");
+  if (!isUuid(storyId)) return BROKEN;
+  if (!db) return NO_KEY;
+
+  const reachText = readText(formData, "reach").replace(/[,\s]/g, "");
+  const reach = /^\d{1,10}$/.test(reachText) ? Number(reachText) : null;
+  const source = readText(formData, "reach_source");
+  const file = formData.get("screenshot");
+  const bytes = file instanceof File && file.size > 0 ? new Uint8Array(await file.arrayBuffer()) : null;
+  const extension = bytes && imageExtension(bytes);
+  const fieldErrors = collectErrors({
+    reach:
+      reachText && (!reach || reach > 1_000_000_000)
+        ? "Please enter a whole number, like 120,000."
+        : !reachText && source
+          ? "Please enter the number too, or empty both boxes."
+          : undefined,
+    reach_source:
+      reachText && !source
+        ? "Please say where the number comes from."
+        : source.length > 200
+          ? "Please use 200 characters or fewer."
+          : undefined,
+    screenshot: !bytes
+      ? undefined
+      : bytes.length > MAX_IMAGE_BYTES
+        ? "This image is larger than 4 MB. Please use a smaller one."
+        : !extension
+          ? "This isn't a PNG, JPG or WebP image. Please choose another file."
+          : undefined,
+  });
+  if (fieldErrors) return { fieldErrors };
+
+  const files = db.storage.from(SCREENSHOTS);
+  let path: string | null = null;
+  if (bytes && extension) {
+    path = `${storyId}/${randomUUID()}.${extension}`;
+    const { error } = await files.upload(path, bytes, { contentType: IMAGE_TYPES[extension] });
+    if (error) {
+      console.error("Could not store a screenshot", error.message);
+      return { error: "The screenshot could not be stored, so nothing was changed. Please try again." };
+    }
+  }
+  const { data: oldPath, error } = await db.rpc("save_story_results", {
+    p_admin_id: adminId,
+    p_story_id: storyId,
+    p_reach: reach,
+    p_source: source || null,
+    p_screenshot_path: path,
+    p_remove_screenshot: !path && readText(formData, "remove_screenshot") === "1",
+  });
+  // The file that nothing points to any more: the new one after an error, else the old one.
+  const unused = error ? path : oldPath;
+  if (unused) {
+    const removed = await files.remove([unused]);
+    if (removed.error) console.error("Could not delete a screenshot", removed.error.message);
+  }
+  const problem = finish(error);
+  if (problem) return problem;
+  redirect(`/admin/stories/${storyId}?results=1`);
 }
