@@ -178,6 +178,7 @@ async function open(user: User | null, route: "pdf" | "screenshot", target = "")
     return { requireUser: who, requireClient: who };
   });
   vi.doMock("@/lib/limits", () => ({ isTooMany: async () => false, TOO_MANY: "" }));
+  vi.doMock("next/headers", () => ({ cookies: async () => new Map() }));
   if (route === "pdf") {
     const { GET } = await import("@/app/(app)/transactions/statement/pdf/route");
     return GET({ nextUrl: new URL(`http://localhost/x?month=${month(0)}&company=${target}&company_id=${target}`) } as never);

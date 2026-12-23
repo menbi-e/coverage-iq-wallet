@@ -1,15 +1,16 @@
-import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ButtonLink } from "@/components/button";
+import type { Phrase } from "@/lib/i18n";
+import { getT, pageTitle } from "@/lib/i18n/server";
 import { requireClient } from "@/lib/auth";
-import { formatAed, includedText } from "@/lib/money";
+import { includedText } from "@/lib/money";
 import type { TopupStatus } from "@/lib/supabase/types";
 import { isUuid } from "@/lib/uuid";
 import { KeepChecking } from "./keep-checking";
 
-export const metadata: Metadata = { title: "Your top-up" };
+export const generateMetadata = pageTitle("Your top-up");
 
-const MESSAGES: Record<Exclude<TopupStatus, "paid">, { title: string; text: string }> = {
+const MESSAGES: Record<Exclude<TopupStatus, "paid">, { title: Phrase; text: Phrase }> = {
   pending: {
     title: "We're checking your payment",
     text: "This usually takes a few seconds. You can leave this page: your credit appears in your wallet as soon as the payment is confirmed.",
@@ -30,6 +31,7 @@ const MESSAGES: Record<Exclude<TopupStatus, "paid">, { title: string; text: stri
 
 /** Only shows what the database says. Opening this page never adds credit. */
 export default async function TopupStatusPage({ params }: PageProps<"/topup/[id]">) {
+  const t = await getT();
   const { supabase, profile } = await requireClient();
   const { id } = await params;
   if (!isUuid(id)) notFound();
@@ -44,7 +46,7 @@ export default async function TopupStatusPage({ params }: PageProps<"/topup/[id]
   if (!topup) notFound();
 
   if (topup.status === "paid") {
-    const included = includedText(topup.press_releases, topup.bios);
+    const included = includedText(topup.press_releases, topup.bios, t);
     const { data: draft } = await supabase
       .from("stories")
       .select("id")
@@ -55,27 +57,30 @@ export default async function TopupStatusPage({ params }: PageProps<"/topup/[id]
       .maybeSingle();
     return (
       <Message
-        title={`${formatAed(topup.credit_fils + topup.bonus_fils)} added`}
-        text={`Your credit is ready to spend.${included ? ` This top-up includes ${included}.` : ""}`}
+        title={t("{amount} added", { amount: t.aed(topup.credit_fils + topup.bonus_fils) })}
+        text={[t("Your credit is ready to spend."), included && t("This top-up includes {items}.", { items: included })]
+          .filter(Boolean)
+          .join(" ")}
       >
-        {draft && <ButtonLink href={`/stories/new?draft=${draft.id}`}>Finish your draft story</ButtonLink>}
+        {draft && <ButtonLink href={`/stories/new?draft=${draft.id}`}>{t("Finish your draft story")}</ButtonLink>}
         <ButtonLink href="/home" variant={draft ? "outline" : "primary"}>
-          Go to my wallet
+          {t("Go to my wallet")}
         </ButtonLink>
         <ButtonLink href={`/receipts/${topup.id}`} variant="outline">
-          See receipt
+          {t("See receipt")}
         </ButtonLink>
       </Message>
     );
   }
 
+  const { title, text } = MESSAGES[topup.status];
   const waiting = topup.status === "pending" || topup.status === "processing";
   return (
-    <Message {...MESSAGES[topup.status]}>
+    <Message title={t(title)} text={t(text)}>
       {topup.status === "pending" && <KeepChecking />}
-      {!waiting && <ButtonLink href="/topup">Try again</ButtonLink>}
+      {!waiting && <ButtonLink href="/topup">{t("Try again")}</ButtonLink>}
       <ButtonLink href="/home" variant="outline">
-        Go to my wallet
+        {t("Go to my wallet")}
       </ButtonLink>
     </Message>
   );

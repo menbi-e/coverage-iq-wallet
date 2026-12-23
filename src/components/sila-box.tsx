@@ -1,22 +1,24 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useT } from "@/components/language";
+import { plainText, type Lang } from "@/lib/i18n";
 import { SilaCharacter } from "./sila-character";
 
-const englishVoice = () =>
+const findVoice = (language: Lang) =>
   typeof speechSynthesis === "undefined"
     ? undefined
-    : speechSynthesis.getVoices().find(({ lang }) => /^en\b/i.test(lang));
+    : speechSynthesis.getVoices().find(({ lang }) => new RegExp(`^${language}\\b`, "i").test(lang));
 
 /** Browsers load their voices a moment later, and some have none. */
-const useVoice = () =>
+const useVoice = (language: Lang) =>
   useSyncExternalStore(
     (changed) => {
       if (typeof speechSynthesis === "undefined" || !speechSynthesis.addEventListener) return () => {};
       speechSynthesis.addEventListener("voiceschanged", changed);
       return () => speechSynthesis.removeEventListener("voiceschanged", changed);
     },
-    () => Boolean(englishVoice()),
+    () => Boolean(findVoice(language)),
     () => false,
   );
 
@@ -32,9 +34,10 @@ export function SilaBox({
   startClosed: boolean;
   children: ReactNode;
 }) {
+  const t = useT();
   const [isClosed, setClosed] = useState(startClosed);
   const [isReading, setReading] = useState(false);
-  const hasVoice = useVoice();
+  const hasVoice = useVoice(t.lang);
   // Another page or another text: stop reading the old one.
   useEffect(() => () => {
     if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
@@ -49,9 +52,9 @@ export function SilaBox({
   const listen = () => {
     speechSynthesis.cancel();
     if (isReading) return setReading(false);
-    const speech = new SpeechSynthesisUtterance(text);
-    speech.voice = englishVoice() ?? null;
-    speech.lang = speech.voice?.lang ?? "en";
+    const speech = new SpeechSynthesisUtterance(plainText(text));
+    speech.voice = findVoice(t.lang) ?? null;
+    speech.lang = speech.voice?.lang ?? t.lang;
     speech.onend = speech.onerror = () => setReading(false);
     setReading(true);
     speechSynthesis.speak(speech);
@@ -62,25 +65,25 @@ export function SilaBox({
       <div className="print:hidden">
         <button type="button" onClick={() => close(false)} className={`${BUTTON} gap-3`}>
           <SilaCharacter className="size-8" />
-          Show Sila, your guide
+          {t("Show Sila, your guide")}
         </button>
       </div>
     );
 
   return (
-    <aside aria-label="Sila, your guide" className="flex items-start gap-4 border border-line bg-white p-4 sm:gap-6 sm:p-6 print:hidden">
+    <aside aria-label={t("Sila, your guide")} className="flex items-start gap-4 border border-line bg-white p-4 sm:gap-6 sm:p-6 print:hidden">
       <SilaCharacter className="size-12 sm:size-16" />
       <div className="min-w-0 flex-1">
-        <p className="font-heading font-semibold">Sila, your guide</p>
+        <p className="font-heading font-semibold">{t("Sila, your guide")}</p>
         {children}
         <div className="mt-2 flex flex-wrap gap-x-6">
           {hasVoice && (
             <button type="button" onClick={listen} className={BUTTON}>
-              {isReading ? "Stop" : "Listen"}
+              {isReading ? t("Stop") : t("Listen")}
             </button>
           )}
           <button type="button" onClick={() => close(true)} className={BUTTON}>
-            Close
+            {t("Close")}
           </button>
         </div>
       </div>

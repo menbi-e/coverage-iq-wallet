@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { applyLanguage } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 
 /** Email links land here: confirm the person, log them in, send them on. */
@@ -18,6 +19,8 @@ export async function GET(request: NextRequest) {
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     confirmed = !error;
   }
+
+  if (supabase && confirmed) await applyLanguage(supabase);
 
   const path = isReset
     ? confirmed ? "/set-password" : "/forgot-password?problem=link"

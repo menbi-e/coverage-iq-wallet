@@ -1,7 +1,9 @@
 import type { NextRequest } from "next/server";
 import { requireClient } from "@/lib/auth";
 import { toCsv } from "@/lib/csv";
-import { formatDateTime } from "@/lib/dates";
+import { plainText, type Phrase } from "@/lib/i18n";
+import { madeText } from "@/lib/i18n/made";
+import { getT } from "@/lib/i18n/server";
 import { isTooMany, TOO_MANY } from "@/lib/limits";
 import { plainAed } from "@/lib/money";
 import { readFilters, TRANSACTION_TYPES } from "@/lib/transactions";
@@ -9,7 +11,7 @@ import { queryTransactions } from "@/lib/transactions-query";
 
 const BATCH = 1000;
 
-const HEADINGS = [
+const HEADINGS: Phrase[] = [
   "Number",
   "Date (Dubai time)",
   "Type",
@@ -25,9 +27,10 @@ const HEADINGS = [
 
 export async function GET(request: NextRequest) {
   const { supabase, profile } = await requireClient();
-  if (await isTooMany("export", profile.id)) return new Response(TOO_MANY, { status: 429 });
+  const t = await getT();
+  if (await isTooMany("export", profile.id)) return new Response(t(TOO_MANY), { status: 429 });
   const filters = readFilters(Object.fromEntries(request.nextUrl.searchParams));
-  const rows = [HEADINGS];
+  const rows = [HEADINGS.map((heading) => t(heading))];
 
   let lastId = Number.MAX_SAFE_INTEGER;
   while (true) {
@@ -36,15 +39,15 @@ export async function GET(request: NextRequest) {
       .limit(BATCH);
     if (error) {
       console.error("CSV export failed", error.message);
-      return new Response("We couldn't make the file. Please go back and try again.", { status: 500 });
+      return new Response(t("We couldn't make the file. Please go back and try again."), { status: 500 });
     }
     for (const item of data) {
       const { label, sign } = TRANSACTION_TYPES[item.type];
       rows.push([
         String(item.id),
-        formatDateTime(item.created_at),
-        label,
-        item.description ?? "",
+        t.dateTime(item.created_at),
+        t(label),
+        plainText(madeText(item.description ?? "", t)),
         item.reason ?? "",
         plainAed(item.amount_fils),
         plainAed(item.paid_fils),

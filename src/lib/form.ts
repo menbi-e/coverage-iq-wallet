@@ -1,3 +1,5 @@
+import type { Phrase, T } from "./i18n";
+
 export type FormState = {
   error?: string;
   success?: string;
@@ -25,25 +27,25 @@ export function readPassword(formData: FormData): string {
   return typeof value === "string" ? value : "";
 }
 
-export function checkName(value: string, label: string): string | undefined {
-  if (!value) return `Please enter your ${label}.`;
+export function checkName(value: string, label: "full name" | "company name"): Phrase | undefined {
+  if (!value) return label === "full name" ? "Please enter your full name." : "Please enter your company name.";
   if (value.length > 120) return `Please use 120 characters or fewer.`;
 }
 
-export function checkEmail(value: string): string | undefined {
+export function checkEmail(value: string): Phrase | undefined {
   if (!value) return "Please enter your email.";
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))
     return "Please enter a full email address, like name@company.com.";
 }
 
-export function checkNewPassword(value: string): string | undefined {
+export function checkNewPassword(value: string): Phrase | undefined {
   if (value.length < 8) return "Please use at least 8 characters.";
   if (new TextEncoder().encode(value).length > 72)
     return "Please use a shorter password (72 characters or fewer).";
 }
 
 /** A full web link. The database checks the same thing. */
-export function checkLink(value: string, { httpsOnly = false } = {}): string | undefined {
+export function checkLink(value: string, { httpsOnly = false } = {}): Phrase | undefined {
   const start = httpsOnly ? /^https:\/\/[^\s/]+\.[^\s]+$/i : /^https?:\/\/[^\s]+$/i;
   if (!start.test(value) || !URL.canParse(value))
     return "Please paste the full link, starting with https://";
@@ -57,12 +59,13 @@ export function checkLink(value: string, { httpsOnly = false } = {}): string | u
 export const linkHost = (href: string) =>
   URL.canParse(href) ? new URL(href).hostname.replace(/^www\./, "") : "";
 
-/** Drops fields without a problem. Null when everything is fine. */
-export function collectErrors(
-  checks: Record<string, string | undefined>,
-): Record<string, string> | null {
+/** Drops fields without a problem. Null when everything is fine. With t() in the client's language. */
+export function collectErrors(checks: Record<string, string | undefined>): Record<string, string> | null;
+export function collectErrors(checks: Record<string, Phrase | undefined>, t: T): Record<string, string> | null;
+export function collectErrors(checks: Record<string, string | undefined>, t?: T): Record<string, string> | null {
   const errors = Object.entries(checks).filter(
     (entry): entry is [string, string] => Boolean(entry[1]),
   );
-  return errors.length ? Object.fromEntries(errors) : null;
+  if (!errors.length) return null;
+  return Object.fromEntries(t ? errors.map(([name, problem]) => [name, t(problem as Phrase)]) : errors);
 }

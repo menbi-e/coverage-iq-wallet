@@ -4,26 +4,29 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type Stripe from "stripe";
 import { requireClient } from "@/lib/auth";
+import type { Phrase } from "@/lib/i18n";
+import { getT } from "@/lib/i18n/server";
 import { readText, type FormState } from "@/lib/form";
 import { isTooMany, TOO_MANY } from "@/lib/limits";
 import { formatAed, parseWholeAed, topupAmountProblem } from "@/lib/money";
 import { getPayments } from "@/lib/payments";
 import { getWallet } from "@/lib/wallet";
 
-const CHANGED = "The price or bonus has just changed. Please reload the page and check the new amounts.";
-const TRY_AGAIN = "We couldn't open the payment page. Nothing was charged. Please try again.";
+const CHANGED: Phrase = "The price or bonus has just changed. Please reload the page and check the new amounts.";
+const TRY_AGAIN: Phrase = "We couldn't open the payment page. Nothing was charged. Please try again.";
 
 export async function startTopup(_: FormState, formData: FormData): Promise<FormState> {
+  const t = await getT();
   const { supabase, profile } = await requireClient();
   const payments = getPayments();
-  if (!payments) return { error: "Payments are not switched on yet. Please contact your agency." };
+  if (!payments) return { error: t("Payments are not switched on yet. Please contact your agency.") };
 
   const { wallet, rules } = await getWallet(supabase);
   const amount = parseWholeAed(readText(formData, "amount"));
-  const problem = topupAmountProblem(amount, rules, wallet.is_first_topup);
-  if (problem || amount === null) return { error: problem ?? TRY_AGAIN };
+  const problem = topupAmountProblem(amount, rules, wallet.is_first_topup, t);
+  if (problem || amount === null) return { error: problem ?? t(TRY_AGAIN) };
 
-  if (await isTooMany("topup", profile.id)) return { error: TOO_MANY };
+  if (await isTooMany("topup", profile.id)) return { error: t(TOO_MANY) };
 
   // The database works out every amount itself. The total the person saw is only
   // used to stop if it no longer matches.
@@ -33,15 +36,15 @@ export async function startTopup(_: FormState, formData: FormData): Promise<Form
     p_expected_total_fils: Number(readText(formData, "expected_total")) || 0,
   });
   if (error) {
-    if (error.message === "price_changed") return { error: CHANGED };
+    if (error.message === "price_changed") return { error: t(CHANGED) };
     console.error("Could not start top-up", error.message);
-    return { error: TRY_AGAIN };
+    return { error: t(TRY_AGAIN) };
   }
 
   // The rules changed while the page was open, and the client saw another bonus.
   if (String(topup.bonus_fils) !== readText(formData, "expected_bonus")) {
     await payments.db.rpc("set_topup_status", { p_topup_id: topup.id, p_status: "cancelled" });
-    return { error: CHANGED };
+    return { error: t(CHANGED) };
   }
 
   const origin = (await headers()).get("origin") ?? "";
@@ -78,7 +81,7 @@ export async function startTopup(_: FormState, formData: FormData): Promise<Form
   } catch (cause) {
     console.error("Could not open checkout", topup.id, cause instanceof Error ? cause.message : "");
     await payments.db.rpc("set_topup_status", { p_topup_id: topup.id, p_status: "failed" });
-    return { error: TRY_AGAIN };
+    return { error: t(TRY_AGAIN) };
   }
 
   redirect(session.url);

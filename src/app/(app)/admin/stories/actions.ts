@@ -8,6 +8,7 @@ import { adminAction, BROKEN, checkReason, finish, NO_KEY } from "@/lib/admin-ac
 import { getClientCredit } from "@/lib/client-credit";
 import { checkLink, collectErrors, readText, type FormState } from "@/lib/form";
 import { IMAGE_TYPES, imageExtension, MAX_IMAGE_BYTES } from "@/lib/images";
+import { EN } from "@/lib/i18n";
 import { formatAed, parseAed } from "@/lib/money";
 import { discountWhy, isStatus, quoteStory, STATUS_LABELS, storyProblem } from "@/lib/stories";
 import { createServiceClient } from "@/lib/supabase/service";
@@ -212,7 +213,7 @@ export async function logPlacement(_: FormState, formData: FormData): Promise<Fo
           ["Ready to spend after", formatAed(credit.ready - quote.chargeFils)],
         ],
         warnings: [
-          ...(quote.discountFils ? [`${discountWhy(terms.data.discount_bps, rules.data).replace("you", "they")}.`] : []),
+          ...(quote.discountFils ? [`${discountWhy(terms.data.discount_bps, rules.data, EN).replace("you", "they")}.`] : []),
           isLive
             ? "The credit is charged right away, and the client is notified."
             : "The client is notified. Nothing is charged until the story is live.",

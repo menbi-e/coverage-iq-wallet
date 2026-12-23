@@ -1,18 +1,21 @@
-import type { Metadata } from "next";
+
 import { notFound } from "next/navigation";
 import { AmountRow } from "@/components/amount-row";
 import { Sila } from "@/components/sila";
+import { EN } from "@/lib/i18n";
+import { getT, pageTitle } from "@/lib/i18n/server";
 import { requireUser } from "@/lib/auth";
 import { formatDate } from "@/lib/dates";
 import { formatAed, includedText, receiptName } from "@/lib/money";
 import { isUuid } from "@/lib/uuid";
 import { PrintButton } from "./print-button";
 
-export const metadata: Metadata = { title: "Receipt" };
+export const generateMetadata = pageTitle("Receipt");
 
 /** Row Level Security decides who can see it: the company itself, and admins. */
 export default async function ReceiptPage({ params }: PageProps<"/receipts/[id]">) {
   const { supabase } = await requireUser();
+  const t = await getT();
   const { id } = await params;
   if (!isUuid(id)) notFound();
 
@@ -25,12 +28,13 @@ export default async function ReceiptPage({ params }: PageProps<"/receipts/[id]"
   if (error) throw new Error(`Could not load receipt: ${error.message}`);
   if (!topup?.receipt_number || !topup.paid_at) notFound();
 
-  const included = includedText(topup.press_releases, topup.bios);
+  const included = includedText(topup.press_releases, topup.bios, EN);
 
   return (
     <div className="flex max-w-xl flex-col gap-8">
       <Sila page="receipt" />
-      <article className="border border-line bg-white p-6 sm:p-10 print:border-0 print:p-0">
+      {t.lang === "ar" && <p className="text-muted print:hidden">{t("The receipt itself is in English.")}</p>}
+      <article lang="en" dir="ltr" className="border border-line bg-white p-6 sm:p-10 print:border-0 print:p-0">
         <p className="font-heading font-semibold">Coverage IQ Wallet</p>
         <h1 className="mt-8 text-4xl">Receipt</h1>
         {topup.is_test && (

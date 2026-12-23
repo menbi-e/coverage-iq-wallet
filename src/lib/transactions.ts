@@ -1,10 +1,11 @@
 import { dubaiDayStart } from "./dates";
+import type { Phrase } from "./i18n";
 import type { Database, TransactionType } from "./supabase/types";
 
 export type Transaction = Database["public"]["Tables"]["transactions"]["Row"];
 
 /** What each type is called, and what it does to the total in the wallet. */
-export const TRANSACTION_TYPES: Record<TransactionType, { label: string; sign: 1 | 0 | -1 }> = {
+export const TRANSACTION_TYPES: Record<TransactionType, { label: Phrase; sign: 1 | 0 | -1 }> = {
   topup: { label: "Top-up", sign: 1 },
   hold: { label: "Put on hold", sign: 0 },
   release: { label: "Returned to balance", sign: 0 },

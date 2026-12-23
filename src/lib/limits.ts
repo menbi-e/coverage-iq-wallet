@@ -1,9 +1,10 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { headers } from "next/headers";
+import type { Phrase } from "./i18n";
 import { createServiceClient } from "./supabase/service";
 
-export const TOO_MANY = "Too many tries. Please wait a few minutes and try again.";
+export const TOO_MANY: Phrase =  "Too many tries. Please wait a few minutes and try again.";
 
 /** What is limited: how many times, in how many minutes. */
 const LIMITS = {

@@ -5,7 +5,7 @@ import { AmountRow } from "@/components/amount-row";
 import { Button } from "@/components/button";
 import { Notice } from "@/components/form";
 import { INPUT } from "@/components/input-style";
-import { formatAed } from "@/lib/money";
+import { useT } from "@/components/language";
 import {
   checkPlanTexts,
   planMoneyProblem,
@@ -16,6 +16,7 @@ import {
   type PlanStory,
 } from "@/lib/planner";
 import { TIERS, type Publication } from "@/lib/stories";
+import type { Phrase } from "@/lib/i18n";
 import { requestPlan } from "./actions";
 
 type Step = "choose" | "write" | "review";
@@ -42,10 +43,11 @@ export function Planner({
   discounts: number[];
   allPublications: Publication[];
 }) {
+  const t = useT();
   const budgetFils = Math.min(wantedBudget, readyFils);
   const [step, setStep] = useState<Step>("choose");
   const [stories, setStories] = useState<PlanStory[]>([]);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [errors, setErrors] = useState<Record<string, Phrase>>({});
   const [state, send, pending] = useActionState(requestPlan, {});
   // The first problem box, or the new heading after a step.
   const area = useRef<HTMLElement>(null);
@@ -61,28 +63,29 @@ export function Planner({
     setMoved((count) => count + 1);
   };
 
+  const problemOf = (field: string) => errors[field] && t(errors[field]);
   const find = (id: string) => allPublications.find((publication) => publication.id === id);
   const chosen = stories.flatMap((story) => find(story.publicationId) ?? []);
   const isMissing = chosen.length < stories.length;
   const total = pricePlan(chosen, discounts);
   const quoteOf = (publicationId: string) => total.lines.find(({ publication }) => publication.id === publicationId);
   const moneyProblem = isMissing
-    ? "One publication isn't available any more. Please swap or remove it."
-    : planMoneyProblem(total.chargeFils, budgetFils, readyFils);
+    ? t("One publication isn't available any more. Please swap or remove it.")
+    : planMoneyProblem(total.chargeFils, budgetFils, readyFils, t);
 
   const change = (id: string, values: Partial<PlanStory>) =>
     setStories((old) => old.map((story) => (story.id === id ? { ...story, ...values } : story)));
 
   const amounts = (
     <dl>
-      <AmountRow label="Prices together" value={formatAed(total.priceFils)} />
+      <AmountRow label={t("Prices together")} value={t.aed(total.priceFils)} />
       <AmountRow
-        label="Discount"
-        value={total.discountFils ? `-\u00a0${formatAed(total.discountFils)}` : "None"}
+        label={t("Discount")}
+        value={total.discountFils ? t.signedAed(-total.discountFils) : t("None")}
       />
-      <AmountRow strong label="Total to put on hold" value={formatAed(total.chargeFils)} />
-      <AmountRow label="Your budget" value={formatAed(budgetFils)} />
-      {!moneyProblem && <AmountRow label="Ready to spend after" value={formatAed(readyFils - total.chargeFils)} />}
+      <AmountRow strong label={t("Total to put on hold")} value={t.aed(total.chargeFils)} />
+      <AmountRow label={t("Your budget")} value={t.aed(budgetFils)} />
+      {!moneyProblem && <AmountRow label={t("Ready to spend after")} value={t.aed(readyFils - total.chargeFils)} />}
     </dl>
   );
 
@@ -92,10 +95,12 @@ export function Planner({
   if (step === "choose" && mixes.length === 0)
     return (
       <section className="border border-line p-6 sm:p-10">
-        <h2 className="text-2xl">No mix fits</h2>
+        <h2 className="text-2xl">{t("No mix fits")}</h2>
         <p className="mt-4 max-w-xl text-muted">
-          No publication for this goal and sector costs {formatAed(budgetFils)} or less. Try a higher budget, another
-          goal, or any sector.
+          {t(
+            "No publication for this goal and sector costs {amount} or less. Try a higher budget, another goal, or any sector.",
+            { amount: t.aed(budgetFils) },
+          )}
         </p>
       </section>
     );
@@ -104,12 +109,16 @@ export function Planner({
     return (
       <section ref={area}>
         <h2 tabIndex={-1} className="text-2xl">
-          {mixes.length === 1 ? "1 mix for you" : `${mixes.length} mixes for you`}
+          {t.n("mixes", mixes.length)}
         </h2>
-        <p className="mt-2 text-sm text-muted">Sample prices. Editors always decide what they publish.</p>
+        <p className="mt-2 text-sm text-muted">{t("Sample prices. Editors always decide what they publish.")}</p>
         {ignoredSector && (
           <div className="mt-4">
-            <Notice tone="info">No publication for this goal covers {sector}, so the sector is left out here.</Notice>
+            <Notice tone="info">
+              {t("No publication for this goal covers {sector}, so the sector is left out here.", {
+                sector: t.seed(sector),
+              })}
+            </Notice>
           </div>
         )}
         <ul className="mt-6 grid gap-px border border-line bg-line lg:grid-cols-3">
@@ -118,30 +127,30 @@ export function Planner({
             return (
               <li key={mix.name} className="flex min-w-0 flex-col gap-6 bg-paper p-6 sm:p-8">
                 <div>
-                  <h3 className="text-xl">{mix.name}</h3>
-                  <p className="mt-1 text-sm text-muted">{mix.text}</p>
+                  <h3 className="text-xl">{t(mix.name)}</h3>
+                  <p className="mt-1 text-sm text-muted">{t(mix.text, { max: mix.max })}</p>
                 </div>
                 <ul className="border-t border-line">
                   {price.lines.map((line) => (
                     <li key={line.publication.id} className="border-b border-line py-3">
                       <p className="flex justify-between gap-4 font-semibold">
                         <span className="min-w-0 break-words">{line.publication.name}</span>
-                        <span className="shrink-0">{formatAed(line.chargeFils)}</span>
+                        <span className="shrink-0">{t.aed(line.chargeFils)}</span>
                       </p>
-                      <p className="text-sm text-muted">{planReason(line.publication, goal, sector)}</p>
+                      <p className="text-sm text-muted">{planReason(line.publication, goal, sector, t)}</p>
                     </li>
                   ))}
                 </ul>
                 <dl className="mt-auto">
                   {price.discountFils > 0 && (
-                    <AmountRow label="Discount, already taken off" value={formatAed(price.discountFils)} />
+                    <AmountRow label={t("Discount, already taken off")} value={t.aed(price.discountFils)} />
                   )}
-                  <AmountRow strong label="Total" value={formatAed(price.chargeFils)} />
-                  <AmountRow label="Ready to spend after" value={formatAed(readyFils - price.chargeFils)} />
+                  <AmountRow strong label={t("Total")} value={t.aed(price.chargeFils)} />
+                  <AmountRow label={t("Ready to spend after")} value={t.aed(readyFils - price.chargeFils)} />
                 </dl>
                 <Button
                   type="button"
-                  aria-label={`Use this mix: ${mix.name}`}
+                  aria-label={t("Use this mix: {name}", { name: t(mix.name) })}
                   onClick={() => {
                     setStories(
                       price.lines.map(({ publication }) => ({
@@ -155,7 +164,7 @@ export function Planner({
                     go("write");
                   }}
                 >
-                  Use this mix
+                  {t("Use this mix")}
                 </Button>
               </li>
             );
@@ -180,10 +189,10 @@ export function Planner({
           className="flex min-w-0 flex-col gap-8"
         >
           <h2 tabIndex={-1} className="text-2xl">
-            Write your stories
+            {t("Write your stories")}
           </h2>
           {stories.length === 0 && (
-            <p className="border border-line p-6">You removed every story. Choose another mix to go on.</p>
+            <p className="border border-line p-6">{t("You removed every story. Choose another mix to go on.")}</p>
           )}
           {stories.map((story, index) => {
             const publication = find(story.publicationId);
@@ -193,47 +202,47 @@ export function Planner({
                 <legend className="float-left w-full">
                   <span className="flex flex-wrap justify-between gap-x-4 font-heading text-xl font-semibold">
                     <span className="min-w-0 break-words">
-                      {index + 1}. {publication?.name ?? "Not available any more"}
+                      {index + 1}. <bdi>{publication?.name ?? t("Not available any more")}</bdi>
                     </span>
-                    {quote && <span>{formatAed(quote.chargeFils)}</span>}
+                    {quote && <span>{t.aed(quote.chargeFils)}</span>}
                   </span>
                 </legend>
                 <div className="clear-both flex flex-col gap-5">
                   {publication && (
-                    <p className="pt-1 text-sm text-muted">{planReason(publication, goal, sector)}</p>
+                    <p className="pt-1 text-sm text-muted">{planReason(publication, goal, sector, t)}</p>
                   )}
                   <label className="flex min-w-0 flex-col gap-2 font-semibold">
-                    Publication (choose another one to swap)
+                    {t("Publication (choose another one to swap)")}
                     <select
                       value={publication ? story.publicationId : ""}
                       onChange={(event) => change(story.id, { publicationId: event.target.value })}
                       className={INPUT}
                     >
-                      {!publication && <option value="">Choose one</option>}
+                      {!publication && <option value="">{t("Choose one")}</option>}
                       {allPublications
                         .filter(({ id }) => id === story.publicationId || !stories.some((other) => other.publicationId === id))
                         .map((item) => (
                           <option key={item.id} value={item.id}>
-                            {item.name}, {TIERS[item.tier]}, {formatAed(item.price_fils)}
+                            {t.list([item.name, t(TIERS[item.tier]), t.aed(item.price_fils)])}
                           </option>
                         ))}
                     </select>
                   </label>
                   <TextBox
                     id={`title-${story.id}`}
-                    label="Story title"
+                    label={t("Story title")}
                     max={100}
                     value={story.title}
-                    error={errors[`title-${story.id}`]}
+                    error={problemOf(`title-${story.id}`)}
                     onChange={(title) => change(story.id, { title })}
                   />
                   <TextBox
                     id={`description-${story.id}`}
-                    label="Short description"
+                    label={t("Short description")}
                     max={1000}
                     rows={4}
                     value={story.description}
-                    error={errors[`description-${story.id}`]}
+                    error={problemOf(`description-${story.id}`)}
                     onChange={(description) => change(story.id, { description })}
                   />
                   <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
@@ -245,19 +254,19 @@ export function Planner({
                           change(story.id, { title: stories[0].title, description: stories[0].description })
                         }
                       >
-                        Copy text from story 1
+                        {t("Copy text from story 1")}
                       </Button>
                     )}
                     <Button
                       type="button"
                       variant="outline"
-                      aria-label={`Remove ${publication?.name ?? "this story"}`}
+                      aria-label={publication ? t("Remove {outlet}", { outlet: publication.name }) : t("Remove this story")}
                       onClick={() => {
                         setStories((old) => old.filter(({ id }) => id !== story.id));
                         setMoved((count) => count + 1);
                       }}
                     >
-                      Remove
+                      {t("Remove")}
                     </Button>
                   </div>
                 </div>
@@ -266,18 +275,18 @@ export function Planner({
           })}
         </form>
         <div className="border border-line bg-white p-6 sm:p-8 lg:sticky lg:top-6">
-          <h3 className="mb-6 text-2xl">Your plan</h3>
+          <h3 className="mb-6 text-2xl">{t("Your plan")}</h3>
           {amounts}
           <div className="mt-6 flex flex-col gap-4">
             {moneyProblem && stories.length > 0 && <Notice tone="warning">{moneyProblem}</Notice>}
-            {Object.keys(errors).length > 0 && <Notice tone="error">Please check the marked fields.</Notice>}
+            {Object.keys(errors).length > 0 && <Notice tone="error">{t("Please check the marked fields.")}</Notice>}
             {stories.length > 0 && (
               <Button type="submit" form="plan-stories" disabled={Boolean(moneyProblem)} className="w-full">
-                Review the plan
+                {t("Review the plan")}
               </Button>
             )}
             <Button type="button" variant="outline" onClick={() => go("choose")} className="w-full">
-              Choose another mix
+              {t("Choose another mix")}
             </Button>
           </div>
         </div>
@@ -287,7 +296,7 @@ export function Planner({
   return (
     <section ref={area} className="max-w-2xl border border-ink bg-white p-6 sm:p-8">
       <h2 tabIndex={-1} className="text-2xl">
-        Check your plan
+        {t("Check your plan")}
       </h2>
       <ol className="mt-6 border-t border-line">
         {total.lines.map(({ publication, chargeFils }) => {
@@ -296,21 +305,21 @@ export function Planner({
             <li key={story.id} className="border-b border-line py-4">
               <p className="flex justify-between gap-4 font-semibold">
                 <span className="min-w-0 break-words">{publication.name}</span>
-                <span className="shrink-0">{formatAed(chargeFils)}</span>
+                <span className="shrink-0">{t.aed(chargeFils)}</span>
               </p>
-              <p className="mt-1 wrap-anywhere">{story.title}</p>
-              <p className="text-sm wrap-anywhere whitespace-pre-line text-muted">{story.description}</p>
+              <p className="mt-1 wrap-anywhere"><bdi>{story.title}</bdi></p>
+              <p className="text-sm wrap-anywhere whitespace-pre-line text-muted"><bdi>{story.description}</bdi></p>
             </li>
           );
         })}
       </ol>
       <div className="mt-6">{amounts}</div>
-      <p className="mt-6 font-semibold">No credit is taken until a story is live.</p>
-      <p className="mt-1 text-sm text-muted">All stories are requested together. If one can&apos;t be, none is.</p>
+      <p className="mt-6 font-semibold">{t("No credit is taken until a story is live.")}</p>
+      <p className="mt-1 text-sm text-muted">{t("All stories are requested together. If one can't be, none is.")}</p>
       <div className="mt-6 flex flex-col gap-4">
         {moneyProblem && <Notice tone="warning">{moneyProblem}</Notice>}
         {state.error && <Notice tone="error">{state.error}</Notice>}
-        {state.fieldErrors && <Notice tone="error">Please go back and check the texts.</Notice>}
+        {state.fieldErrors && <Notice tone="error">{t("Please go back and check the texts.")}</Notice>}
         <Button
           type="button"
           disabled={pending || Boolean(moneyProblem)}
@@ -329,13 +338,11 @@ export function Planner({
           }
         >
           {pending
-            ? "Sending..."
-            : stories.length === 1
-              ? "Request this story"
-              : `Request all ${stories.length} stories`}
+            ? t("Sending...")
+            : t.n("request_all", stories.length)}
         </Button>
         <Button type="button" variant="outline" disabled={pending} onClick={() => go("write")} className="w-full">
-          Go back and change
+          {t("Go back and change")}
         </Button>
       </div>
     </section>

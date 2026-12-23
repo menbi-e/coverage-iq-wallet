@@ -1,5 +1,6 @@
 import "server-only";
-import { storyProblem, type PromoCheck } from "./stories";
+import type { T } from "./i18n";
+import { clientProblem, type PromoCheck } from "./stories";
 import type { createClient } from "./supabase/server";
 import { getWallet } from "./wallet";
 
@@ -26,12 +27,12 @@ export async function getStoryOptions(supabase: Supabase, companyId: string) {
 }
 
 /** Checks a code for the logged-in client. `problem` is ready to show. */
-export async function checkPromo(supabase: Supabase, typed: string): Promise<PromoCheck> {
+export async function checkPromo(supabase: Supabase, typed: string, t: T): Promise<PromoCheck> {
   const { data, error } = await supabase.rpc("check_promo", { p_code: typed.slice(0, 40) }).single();
   if (error) throw new Error(`Could not check code: ${error.message}`);
   return {
     code: data.code,
     bps: data.percent_bps ?? 0,
-    problem: data.problem && storyProblem(data.problem),
+    problem: data.problem && t(clientProblem(data.problem)),
   };
 }

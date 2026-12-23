@@ -1,28 +1,29 @@
-import type { Metadata } from "next";
 import { AuthHeading } from "@/components/auth-heading";
 import { ActionForm } from "@/components/form";
+import { getT, pageTitle } from "@/lib/i18n/server";
 import { requireUser } from "@/lib/auth";
 import { setPassword } from "../actions";
 
-export const metadata: Metadata = { title: "Set a new password" };
+export const generateMetadata = pageTitle("Set a new password");
 
 export default async function SetPasswordPage() {
+  const t = await getT();
   const { profile } = await requireUser();
 
   return (
     <>
-      <AuthHeading title="Set a new password" text={`For ${profile.email}.`} />
+      <AuthHeading title={t("Set a new password")} text={t("For {email}.", { email: profile.email })} />
       <ActionForm
         action={setPassword}
-        submitLabel="Save new password"
-        pendingLabel="Saving..."
+        submitLabel={t("Save new password")}
+        pendingLabel={t("Saving...")}
         fields={[
           {
             name: "password",
-            label: "New password",
+            label: t("New password"),
             type: "password",
             autoComplete: "new-password",
-            hint: "At least 8 characters.",
+            hint: t("At least 8 characters."),
           },
         ]}
       />

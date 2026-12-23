@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { getT } from "@/lib/i18n/server";
 import { requireUser } from "@/lib/auth";
 import { guideTip, welcomeSteps, type GuidePage } from "@/lib/guide";
 import { loadGuide } from "@/lib/guide-data";
@@ -7,6 +8,7 @@ import { TextLink } from "./text-link";
 
 /** The guide on a client page. If anything goes wrong it isn't there, and the page works. */
 export async function Sila({ page }: { page: GuidePage }) {
+  const t = await getT();
   const { supabase, profile } = await requireUser();
   if (profile.role !== "client") return null;
   const data = await loadGuide(supabase, profile);
@@ -16,7 +18,7 @@ export async function Sila({ page }: { page: GuidePage }) {
   const steps = page === "home" ? welcomeSteps(data) : null;
   if (steps) {
     const next = steps.find(({ isDone }) => !isDone)!;
-    const text = `Welcome. ${steps.length} steps to your first story. Next: ${next.label.toLowerCase()}.`;
+    const text = `${t.n("welcome_steps", steps.length)} ${t(next.next)}`;
     return (
       <SilaBox text={text} startClosed={startClosed}>
         <p className="mt-1">{text}</p>
@@ -25,15 +27,15 @@ export async function Sila({ page }: { page: GuidePage }) {
             <li key={label} className="flex items-center justify-between gap-4 border-b border-line py-1">
               {isDone ? (
                 <span className="flex min-h-11 items-center text-muted">
-                  {index + 1}. {label}
+                  {index + 1}. {t(label)}
                 </span>
               ) : (
                 <TextLink href={href}>
-                  {index + 1}. {label}
+                  {index + 1}. {t(label)}
                 </TextLink>
               )}
               <span className={`shrink-0 text-sm font-semibold ${isDone ? "text-ok" : "text-muted"}`}>
-                {isDone ? "Done" : "To do"}
+                {isDone ? t("Done") : t("To do")}
               </span>
             </li>
           ))}
@@ -42,11 +44,11 @@ export async function Sila({ page }: { page: GuidePage }) {
     );
   }
 
-  const text = guideTip(page, data);
+  const text = guideTip(page, data, t);
   return (
     <SilaBox text={text} startClosed={startClosed}>
       <p className="mt-1 break-words">{text}</p>
-      {page !== "planner" && <TextLink href="/planner">Plan a campaign</TextLink>}
+      {page !== "planner" && <TextLink href="/planner">{t("Plan a campaign")}</TextLink>}
     </SilaBox>
   );
 }

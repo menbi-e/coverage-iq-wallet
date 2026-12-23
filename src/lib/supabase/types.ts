@@ -264,6 +264,7 @@ export type Database = {
           email_reminders: boolean;
           email_offers: boolean;
           guide_on: boolean;
+          language: "en" | "ar" | null;
         };
         Insert: never;
         Update: {
@@ -272,6 +273,7 @@ export type Database = {
           email_reminders?: boolean;
           email_offers?: boolean;
           guide_on?: boolean;
+          language?: "en" | "ar";
         };
         Relationships: [
           {
@@ -847,6 +849,7 @@ export type Database = {
       run_nudges: { Args: Record<never, never>; Returns: undefined };
       emails_due: { Args: Record<never, never>; Returns: boolean };
       claim_email: { Args: Record<never, never>; Returns: Json };
+      email_language: { Args: { p_email_id: number }; Returns: string | null };
       finish_email: {
         Args: { p_email_id: number; p_outcome: string; p_error: string | null };
         Returns: undefined;

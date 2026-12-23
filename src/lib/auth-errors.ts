@@ -1,9 +1,10 @@
 import type { AuthError } from "@supabase/supabase-js";
+import type { Phrase } from "./i18n";
 
-export const NOT_CONNECTED =
+export const NOT_CONNECTED: Phrase =
   "Accounts are not connected yet. Please try again later.";
 
-const MESSAGES: Record<string, string> = {
+const MESSAGES: Record<string, Phrase> = {
   invalid_credentials: "That email and password don't match. Please try again.",
   email_not_confirmed:
     "Please confirm your email first. Open the link we sent you, then log in.",
@@ -23,7 +24,7 @@ const MESSAGES: Record<string, string> = {
     "For your safety, please ask for a new reset link and try again.",
 };
 
-export function authErrorMessage(error: AuthError): string {
+export function authErrorMessage(error: AuthError): Phrase {
   const message = error.code && MESSAGES[error.code];
   if (message) return message;
   console.error("Auth error", error.code, error.status, error.message);

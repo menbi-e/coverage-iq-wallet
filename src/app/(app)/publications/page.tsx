@@ -1,20 +1,20 @@
-import type { Metadata } from "next";
 import Form from "next/form";
 import { Button, ButtonLink } from "@/components/button";
 import { CompareCheckbox, ComparePicker } from "@/components/compare-picker";
 import { INPUT } from "@/components/input-style";
 import { Sila } from "@/components/sila";
+import { getT, pageTitle } from "@/lib/i18n/server";
 import { requireClient } from "@/lib/auth";
-import { formatAed } from "@/lib/money";
 import { isTier, quoteStory, TIERS } from "@/lib/stories";
 import { getStoryOptions } from "@/lib/story-options";
 
-export const metadata: Metadata = { title: "Publications" };
+export const generateMetadata = pageTitle("Publications");
 
 const text = (value: string | string[] | undefined) =>
   typeof value === "string" ? value.trim().slice(0, 200) : "";
 
 export default async function PublicationsPage({ searchParams }: PageProps<"/publications">) {
+  const t = await getT();
   const { supabase, profile } = await requireClient();
   const [{ wallet, terms, publications }, params] = await Promise.all([
     getStoryOptions(supabase, profile.company.id),
@@ -35,7 +35,7 @@ export default async function PublicationsPage({ searchParams }: PageProps<"/pub
   }));
   const shown = priced.filter(
     (item) =>
-      [item.name, item.audience, ...item.sectors].some((words) =>
+      [item.name, item.audience, t.seed(item.audience), ...item.sectors, ...item.sectors.map(t.seed)].some((words) =>
         words.toLowerCase().includes(search.toLowerCase()),
       ) &&
       (!tier || item.tier === tier) &&
@@ -48,18 +48,18 @@ export default async function PublicationsPage({ searchParams }: PageProps<"/pub
   const choices = (field: "sectors" | "markets" | "languages") =>
     [...new Set(publications.flatMap((publication) => publication[field]))].sort();
   const lists = [
-    { name: "sector", label: "Sector", value: sector, options: choices("sectors") },
-    { name: "market", label: "Market", value: market, options: choices("markets") },
-    { name: "language", label: "Language", value: language, options: choices("languages") },
+    { name: "sector", label: t("Sector"), value: sector, options: choices("sectors") },
+    { name: "market", label: t("Market"), value: market, options: choices("markets") },
+    { name: "language", label: t("Language"), value: language, options: choices("languages") },
   ];
 
   return (
     <div className="flex flex-col gap-10">
       <div>
-        <h1 className="text-4xl sm:text-5xl">Publications</h1>
-        <p className="mt-4 text-muted">You have {formatAed(wallet.ready_fils)} ready to spend.</p>
+        <h1 className="text-4xl sm:text-5xl">{t("Publications")}</h1>
+        <p className="mt-4 text-muted">{t("You have {ready} ready to spend.", { ready: t.aed(wallet.ready_fils) })}</p>
         <p className="mt-1 text-sm text-muted">
-          Sample prices. Editors always decide what they publish.
+          {t("Sample prices. Editors always decide what they publish.")}
         </p>
       </div>
 
@@ -70,16 +70,16 @@ export default async function PublicationsPage({ searchParams }: PageProps<"/pub
         className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5 lg:items-end"
       >
         <label className="flex flex-col gap-2 font-semibold">
-          Search
+          {t("Search")}
           <input type="search" name="q" defaultValue={search} maxLength={200} className={INPUT} />
         </label>
         <label className="flex flex-col gap-2 font-semibold">
-          Type
+          {t("Type")}
           <select name="tier" defaultValue={tier} className={INPUT}>
-            <option value="">All</option>
+            <option value="">{t("All")}</option>
             {Object.entries(TIERS).map(([value, label]) => (
               <option key={value} value={value}>
-                {label}
+                {t(label)}
               </option>
             ))}
           </select>
@@ -88,24 +88,26 @@ export default async function PublicationsPage({ searchParams }: PageProps<"/pub
           <label key={name} className="flex flex-col gap-2 font-semibold">
             {label}
             <select name={name} defaultValue={value} className={INPUT}>
-              <option value="">All</option>
+              <option value="">{t("All")}</option>
               {options.map((option) => (
-                <option key={option}>{option}</option>
+                <option key={option} value={option}>
+                  {t.seed(option)}
+                </option>
               ))}
             </select>
           </label>
         ))}
         <label className="flex min-h-11 cursor-pointer items-center gap-3 font-semibold lg:col-span-3">
           <input type="checkbox" name="afford" value="1" defaultChecked={affordable} className="size-5 accent-accent" />
-          I can afford this
+          {t("I can afford this")}
         </label>
         <div className="flex flex-col gap-4 sm:col-span-2 sm:flex-row lg:justify-end">
           {isFiltered && (
             <ButtonLink href="/publications" variant="outline">
-              Show all
+              {t("Show all")}
             </ButtonLink>
           )}
-          <Button type="submit">Show</Button>
+          <Button type="submit">{t("Show")}</Button>
         </div>
       </Form>
 
@@ -117,32 +119,32 @@ export default async function PublicationsPage({ searchParams }: PageProps<"/pub
                 <div className="flex items-start justify-between gap-6">
                   <div className="min-w-0">
                     <h2 className="text-2xl">{item.name}</h2>
-                    <p className="text-sm text-muted">{TIERS[item.tier]}</p>
+                    <p className="text-sm text-muted">{t(TIERS[item.tier])}</p>
                   </div>
-                  <p className="shrink-0 text-right font-heading text-xl font-semibold">
-                    {formatAed(item.chargeFils)}
+                  <p className="shrink-0 text-end font-heading text-xl font-semibold">
+                    {t.aed(item.chargeFils)}
                     {item.discountFils > 0 && (
-                      <s className="block text-sm font-normal text-muted">{formatAed(item.priceFils)}</s>
+                      <s className="block text-sm font-normal text-muted">{t.aed(item.priceFils)}</s>
                     )}
                   </p>
                 </div>
-                <p>{item.audience}</p>
+                <p>{t.seed(item.audience)}</p>
                 <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-                  <dt className="text-muted">Sectors</dt>
-                  <dd>{item.sectors.join(", ")}</dd>
-                  <dt className="text-muted">Market</dt>
-                  <dd>{item.markets.join(", ")}</dd>
-                  <dt className="text-muted">Language</dt>
-                  <dd>{item.languages.join(", ")}</dd>
-                  <dt className="text-muted">Time</dt>
-                  <dd>Usually about {item.turnaround_days} days</dd>
+                  <dt className="text-muted">{t("Sectors")}</dt>
+                  <dd>{t.list(item.sectors.map(t.seed))}</dd>
+                  <dt className="text-muted">{t("Market")}</dt>
+                  <dd>{t.list(item.markets.map(t.seed))}</dd>
+                  <dt className="text-muted">{t("Language")}</dt>
+                  <dd>{t.list(item.languages.map(t.seed))}</dd>
+                  <dt className="text-muted">{t("Time")}</dt>
+                  <dd>{t.n("usually_days", item.turnaround_days)}</dd>
                 </dl>
                 <div className="mt-auto flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <ButtonLink
                     href={`/stories/new?publication=${item.id}`}
-                    aria-label={`Request a story in ${item.name}`}
+                    aria-label={t("Request a story in {outlet}", { outlet: item.name })}
                   >
-                    Request a story
+                    {t("Request a story")}
                   </ButtonLink>
                   <CompareCheckbox id={item.id} name={item.name} />
                 </div>
@@ -152,15 +154,15 @@ export default async function PublicationsPage({ searchParams }: PageProps<"/pub
         </ComparePicker>
       ) : (
         <section className="border border-line p-6 sm:p-10">
-          <h2 className="text-2xl">No publications found</h2>
+          <h2 className="text-2xl">{t("No publications found")}</h2>
           <p className="mt-4 max-w-xl text-muted">
             {affordable
-              ? "Nothing matches with your balance. Try fewer filters, or top up to see more."
-              : "Nothing matches. Try fewer filters or a shorter word."}
+              ? t("Nothing matches with your balance. Try fewer filters, or top up to see more.")
+              : t("Nothing matches. Try fewer filters or a shorter word.")}
           </p>
           {affordable && (
             <ButtonLink href="/topup" className="mt-8 w-full sm:w-auto">
-              Top up
+              {t("Top up")}
             </ButtonLink>
           )}
         </section>

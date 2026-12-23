@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { EN } from "@/lib/i18n";
 import {
   checkPlanTexts, GOALS, planMoneyProblem, planReason, pricePlan, suggestMixes, type GoalKey,
 } from "@/lib/planner";
@@ -68,15 +69,15 @@ test("a sector narrows the list, and is left out when nothing covers it", () => 
 });
 
 test("reasons are true for the publication, also after a swap", () => {
-  expect(planReason(LIST[4], "ksa", "Finance")).toBe("Made for readers in Saudi Arabia. It covers Finance.");
-  expect(planReason(LIST[5], "ksa", "Finance")).toBe('You picked this one yourself. It doesn\'t match "Grow in KSA".');
-  expect(planReason(LIST[3], "investors", "Lifestyle")).toBe("Covers finance, a subject investors follow.");
+  expect(planReason(LIST[4], "ksa", "Finance", EN)).toBe("Made for readers in Saudi Arabia. It covers Finance.");
+  expect(planReason(LIST[5], "ksa", "Finance", EN)).toBe('You picked this one yourself. It doesn\'t match "Grow in KSA".');
+  expect(planReason(LIST[3], "investors", "Lifestyle", EN)).toBe("Covers finance, a subject investors follow.");
 });
 
 test("the page stops a plan over the budget or the balance, and empty texts", () => {
-  expect(planMoneyProblem(aed(100), aed(100), aed(100))).toBeNull();
-  expect(planMoneyProblem(aed(100) + 1, aed(100), aed(200))).toContain("0.01 AED over your budget");
-  expect(planMoneyProblem(aed(300), aed(100), aed(200))).toContain("100 AED more than you have ready");
+  expect(planMoneyProblem(aed(100), aed(100), aed(100), EN)).toBeNull();
+  expect(planMoneyProblem(aed(100) + 1, aed(100), aed(200), EN)).toContain("0.01 AED over your budget");
+  expect(planMoneyProblem(aed(300), aed(100), aed(200), EN)).toContain("100 AED more than you have ready");
   expect(checkPlanTexts([{ id: "a", publicationId: "x", title: " ", description: "ok" }])).toEqual({ "title-a": "Please enter a title." });
   expect(checkPlanTexts([{ id: "a", publicationId: "x", title: "ok", description: "y".repeat(1_001) }])).toHaveProperty("description-a");
 });

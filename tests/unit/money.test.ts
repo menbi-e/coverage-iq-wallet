@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { formatAed, parseWholeAed, plainAed, quoteTopup, topupAmountProblem } from "@/lib/money";
 import { aed, RULES } from "../rules";
+import { EN } from "@/lib/i18n";
 
 describe("quoteTopup", () => {
   test.each([
@@ -30,13 +31,13 @@ describe("quoteTopup", () => {
 });
 
 test("minimum and maximum amounts", () => {
-  expect(topupAmountProblem(aed(9_999), RULES, true)).toContain("first top-up");
-  expect(topupAmountProblem(aed(10_000), RULES, true)).toBeNull();
-  expect(topupAmountProblem(aed(999), RULES, false)).toContain("1,000 AED");
-  expect(topupAmountProblem(aed(1_000), RULES, false)).toBeNull();
-  expect(topupAmountProblem(aed(500_000), RULES, false)).toBeNull();
-  expect(topupAmountProblem(aed(500_001), RULES, false)).toContain("500,000 AED");
-  expect(topupAmountProblem(null, RULES, false)).toContain("whole amount");
+  expect(topupAmountProblem(aed(9_999), RULES, true, EN)).toContain("first top-up");
+  expect(topupAmountProblem(aed(10_000), RULES, true, EN)).toBeNull();
+  expect(topupAmountProblem(aed(999), RULES, false, EN)).toContain("1,000 AED");
+  expect(topupAmountProblem(aed(1_000), RULES, false, EN)).toBeNull();
+  expect(topupAmountProblem(aed(500_000), RULES, false, EN)).toBeNull();
+  expect(topupAmountProblem(aed(500_001), RULES, false, EN)).toContain("500,000 AED");
+  expect(topupAmountProblem(null, RULES, false, EN)).toContain("whole amount");
 });
 
 test("reading typed amounts", () => {
