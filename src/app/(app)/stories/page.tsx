@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { ButtonLink } from "@/components/button";
+import { Notice } from "@/components/form";
 import { StoryList } from "@/components/story-list";
+import { Sila } from "@/components/sila";
 import { requireClient } from "@/lib/auth";
 import { queryOwnStories, toListItem } from "@/lib/own-stories";
 
@@ -19,6 +21,7 @@ export default async function StoriesPage({ searchParams }: PageProps<"/stories"
   // PGRST103: a page after the last one.
   if (error && error.code !== "PGRST103") throw new Error(`Could not load stories: ${error.message}`);
   const stories = data ?? [];
+  const sent = /^[1-5]$/.exec(String(params.requested ?? ""));
   const hasNext = page * PAGE_SIZE < (count ?? 0);
 
   return (
@@ -27,6 +30,12 @@ export default async function StoriesPage({ searchParams }: PageProps<"/stories"
         <h1 className="text-4xl sm:text-5xl">My stories</h1>
         {stories.length > 0 && <ButtonLink href="/publications">Request a story</ButtonLink>}
       </div>
+      {sent && (
+        <Notice tone="success">
+          {sent[0] === "1" ? "1 story is requested." : `${sent[0]} stories are requested.`} No credit is taken until a story is live.
+        </Notice>
+      )}
+      <Sila page="stories" />
       {stories.length > 0 ? (
         <StoryList stories={stories.map(toListItem)} basePath="/stories" />
       ) : (

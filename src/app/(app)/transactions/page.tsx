@@ -3,6 +3,7 @@ import Form from "next/form";
 import { Button, ButtonLink } from "@/components/button";
 import { INPUT } from "@/components/input-style";
 import { TransactionList } from "@/components/transaction-list";
+import { Sila } from "@/components/sila";
 import { requireClient } from "@/lib/auth";
 import { filterParams, readFilters, TRANSACTION_TYPES } from "@/lib/transactions";
 import { queryTransactions } from "@/lib/transactions-query";
@@ -43,6 +44,7 @@ export default async function TransactionsPage({ searchParams }: PageProps<"/tra
         </ButtonLink>
       </div>
 
+      <Sila page="transactions" />
       <Form
         key={query.toString()}
         action="/transactions"

@@ -83,7 +83,7 @@ test("clients read their own wallet and nobody else's", async () => {
 test("visitors who aren't logged in get nothing", async () => {
   for (const table of [...TABLES, "settings", "publications", "holds", "hold_parts", ...ADMIN_TABLES])
     expect((await connect().from(table).select("*")).error?.code).toBe("42501");
-  for (const name of ["my_wallet", "my_story_terms", "stories_needing_action", "search_stories", "admin_overview", "clients_running_low", "my_offers", "my_nudges", "my_invites", "my_badges"])
+  for (const name of ["my_wallet", "my_story_terms", "stories_needing_action", "search_stories", "admin_overview", "clients_running_low", "my_offers", "my_nudges", "my_invites", "my_badges", "my_next_discounts"])
     expect((await connect().rpc(name)).error?.code).toBe("42501");
 });
 
@@ -128,6 +128,7 @@ test("no logged-in user can call a function that changes a balance", async () =>
       p_description: "x", p_files_url: null, p_included_item: null, p_replaces_story_id: null,
       p_expected_charge_fils: 1,
     }],
+    ["request_plan", { p_user_id: alice.id, p_budget_fils: 1, p_stories: [] }],
     ["delete_draft", { p_user_id: alice.id, p_story_id: aliceDraft }],
     ["cancel_story", { p_user_id: alice.id, p_story_id: aliceStory }],
     ["choose_after_not_published", { p_user_id: alice.id, p_story_id: aliceStory, p_choice: "refund" }],
@@ -188,7 +189,7 @@ test("no logged-in user can call a function that changes a balance", async () =>
   );
   expect(reachable.map((row) => row.proname)).toEqual([
     "admin_giveaways", "admin_overview", "check_promo", "client_rewards", "client_story_terms",
-    "clients_running_low", "email_health", "my_badges", "my_invites", "my_nudges", "my_offers", "my_refund_preview", "my_story_terms",
+    "clients_running_low", "email_health", "my_badges", "my_invites", "my_next_discounts", "my_nudges", "my_offers", "my_refund_preview", "my_story_terms",
     "my_wallet", "promo_uses", "refund_invite_credit", "refund_request_lines", "search_clients", "search_stories",
     "statement_data", "stories_needing_action",
   ]);
@@ -307,4 +308,13 @@ test("clients change their own email choices only", async () => {
     api.from("profiles").update({ email_offers: false }).eq("id", id).select("id");
   expect((await change(alice.api, alice.id)).data).toHaveLength(1);
   expect((await change(bob.api, alice.id)).data).toEqual([]);
+});
+
+test("each person turns only their own guide off, and discounts count only own stories", async () => {
+  const read = () => rows("select id, guide_on from public.profiles where id = any($1) order by id = $2", [[alice.id, bob.id], bob.id]);
+  expect((await alice.api.from("profiles").update({ guide_on: false }).eq("id", bob.id).select("id")).data).toEqual([]);
+  expect((await alice.api.from("profiles").update({ guide_on: false }).eq("id", alice.id).select("id")).data).toHaveLength(1);
+  expect(await read()).toEqual([{ id: alice.id, guide_on: false }, { id: bob.id, guide_on: true }]);
+  expect((await alice.api.from("profiles").update({ guide_on: true, role: "admin" } as never).eq("id", alice.id)).error?.code).toBe("42501");
+  expect((await bob.api.rpc("my_next_discounts")).data).toEqual([0, 0, 500, 500, 500]);
 });

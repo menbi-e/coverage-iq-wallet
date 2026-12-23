@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AmountRow } from "@/components/amount-row";
+import { Sila } from "@/components/sila";
 import { requireUser } from "@/lib/auth";
 import { formatDate } from "@/lib/dates";
 import { formatAed, includedText, receiptName } from "@/lib/money";
@@ -28,6 +29,7 @@ export default async function ReceiptPage({ params }: PageProps<"/receipts/[id]"
 
   return (
     <div className="flex max-w-xl flex-col gap-8">
+      <Sila page="receipt" />
       <article className="border border-line bg-white p-6 sm:p-10 print:border-0 print:p-0">
         <p className="font-heading font-semibold">Coverage IQ Wallet</p>
         <h1 className="mt-8 text-4xl">Receipt</h1>

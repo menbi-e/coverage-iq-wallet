@@ -5,6 +5,7 @@ import { supabaseConfig } from "@/lib/supabase/config";
 const PRIVATE_PATHS = [
   "/home",
   "/publications",
+  "/planner",
   "/stories",
   "/rewards",
   "/topup",

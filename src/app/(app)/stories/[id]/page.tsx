@@ -10,6 +10,7 @@ import { StatusTag } from "@/components/story-list";
 import { StoryResults } from "@/components/story-results";
 import { StorySteps } from "@/components/story-steps";
 import { TextLink } from "@/components/text-link";
+import { Sila } from "@/components/sila";
 import { requireClient } from "@/lib/auth";
 import { formatAed } from "@/lib/money";
 import { betterDiscount, quoteStory, whatHappensNext, type Story } from "@/lib/stories";
@@ -46,6 +47,7 @@ export default async function StoryPage({ params }: PageProps<"/stories/[id]">) 
         </p>
       </div>
 
+      <Sila page="story" />
       <section>
         <h2 className="text-2xl">What happens next</h2>
         <p className="mt-3 max-w-2xl text-lg">{whatHappensNext(story)}</p>

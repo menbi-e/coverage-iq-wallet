@@ -3,6 +3,7 @@ import { ButtonLink } from "@/components/button";
 import { ActionForm } from "@/components/form";
 import { NudgeLink } from "@/components/nudge-link";
 import { TextLink } from "@/components/text-link";
+import { Sila } from "@/components/sila";
 import { requireClient } from "@/lib/auth";
 import { formatDateTime } from "@/lib/dates";
 import { countUnread, queryNotifications, showNotifications } from "@/lib/notifications";
@@ -46,6 +47,7 @@ export default async function NotificationsPage({ searchParams }: PageProps<"/no
         )}
       </div>
 
+      <Sila page="notifications" />
       {notifications.length > 0 ? (
         <ul className="border-t border-line">
           {notifications.map((item) => {

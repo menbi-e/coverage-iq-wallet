@@ -3,6 +3,7 @@ import Form from "next/form";
 import { Button, ButtonLink } from "@/components/button";
 import { CompareCheckbox, ComparePicker } from "@/components/compare-picker";
 import { INPUT } from "@/components/input-style";
+import { Sila } from "@/components/sila";
 import { requireClient } from "@/lib/auth";
 import { formatAed } from "@/lib/money";
 import { isTier, quoteStory, TIERS } from "@/lib/stories";
@@ -62,6 +63,7 @@ export default async function PublicationsPage({ searchParams }: PageProps<"/pub
         </p>
       </div>
 
+      <Sila page="publications" />
       <Form
         key={JSON.stringify([search, tier, sector, market, language, affordable])}
         action="/publications"

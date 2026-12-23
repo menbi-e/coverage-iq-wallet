@@ -3,6 +3,7 @@ import Form from "next/form";
 import { Button, ButtonLink } from "@/components/button";
 import { INPUT } from "@/components/input-style";
 import { TextLink } from "@/components/text-link";
+import { Sila } from "@/components/sila";
 import { requireClient } from "@/lib/auth";
 import { MAX_COMPARED, MIN_COMPARED } from "@/lib/compare";
 import { formatAed } from "@/lib/money";
@@ -51,6 +52,7 @@ export default async function ComparePage({ searchParams }: PageProps<"/publicat
         <p className="mt-4 text-sm text-muted">Sample prices. Editors always decide what they publish.</p>
       </div>
 
+      <Sila page="compare" />
       {picked.length >= MIN_COMPARED ? (
         <table className="w-full table-fixed border-collapse text-left text-sm sm:text-base">
           <caption className="sr-only">Publications side by side</caption>

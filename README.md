@@ -56,6 +56,15 @@ They are in `supabase/migrations/20261227120000_extras.sql`.
 - Screenshots are in the private storage bucket `story-screenshots`, which the migration makes. PNG, JPG or WebP, up to 4 MB. They only open through the app, after the database has checked who asks.
 - Badges and streaks are counted from the live stories every time. Nothing is stored.
 
+## How the planner and the guide work
+
+They are in `supabase/migrations/20261228120000_planner_and_guide.sql`.
+
+- Suggestions are fixed rules in `src/lib/planner.ts`: goal, sector, price and order. No AI. The page shows the same rules in words, so change both together. They only use what admins fill in on the Publications page, like markets, languages and sectors.
+- `request_plan` calls the normal `request_story` for each story, in one transaction. If one fails, goes over the budget or over the balance, nothing is requested. The same plan sent twice counts once.
+- Sila, the guide, only reads. Tips are in `src/lib/guide.ts`. If its data can't be loaded it isn't shown and the page works. "Listen" uses the browser's own English voice, and is hidden when there is none.
+- Closing the guide lasts until the browser is closed. Turning it off is saved on the profile.
+
 ## How the app is protected
 
 - Every page has a content policy (`src/proxy.ts`), so only our own scripts run. The other security headers are in `next.config.ts`.
