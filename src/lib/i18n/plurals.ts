@@ -24,6 +24,8 @@ export const EN_PLURALS = {
   usually_takes: { one: "Usually takes about {n} days.", other: "Usually takes about {n} days." },
   days_and_clock: { one: "{n} day {clock}", other: "{n} days {clock}" },
   valid_months: { one: "Your credit is valid for {n} months.", other: "Your credit is valid for {n} months." },
+  each_topup_months: { one: "Each top-up is valid for {n} month.", other: "Each top-up is valid for {n} months." },
+  publications_match: { one: "{n} publication matches.", other: "{n} publications match." },
   // The number itself stands above these three.
   tier_1_stories: { one: "Tier 1 national story", other: "Tier 1 national stories" },
   business_stories: { one: "Business or trade story", other: "Business or trade stories" },

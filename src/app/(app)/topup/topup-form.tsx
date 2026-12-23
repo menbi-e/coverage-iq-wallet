@@ -23,18 +23,24 @@ export function TopupForm({
   rules,
   readyFils,
   isFirst,
+  startFils,
 }: {
   rules: MoneyRules;
   readyFils: number;
   isFirst: boolean;
+  /** An amount from a link, filled in. The client can still change it. */
+  startFils: number | null;
 }) {
   const t = useT();
   const [state, formAction, pending] = useActionState(startTopup, {});
   const packages = rules.package_amounts_fils.filter(
     (fils) => !topupAmountProblem(fils, rules, isFirst, t),
   );
-  const [choice, setChoice] = useState(packages.length ? String(packages[0]) : "custom");
-  const [customText, setCustomText] = useState("");
+  const [choice, setChoice] = useState(() => {
+    if (startFils !== null) return packages.includes(startFils) ? String(startFils) : "custom";
+    return packages.length ? String(packages[0]) : "custom";
+  });
+  const [customText, setCustomText] = useState(startFils === null ? "" : String(startFils / FILS_PER_AED));
 
   const isCustom = choice === "custom";
   const amount = isCustom ? parseWholeAed(customText) : Number(choice);

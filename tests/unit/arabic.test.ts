@@ -63,7 +63,7 @@ const FILES = [
   // Only admins see these two.
   ...clientFiles("src/components").filter((path) => !/image-field|empty-box/.test(path)),
   ...["auth-errors", "badges", "form", "guide", "limits", "money", "notifications", "planner", "rewards", "statement",
-    "stories", "story-options", "transactions", "email/content"].map((name) => `src/lib/${name}.ts`),
+    "stories", "story-options", "transactions", "email/content", "sila/answer", "sila/actions", "sila/questions"].map((name) => `src/lib/${name}.ts`),
 ];
 /** Names, the receipt itself, and what Stripe shows. */
 const ENGLISH_ON_PURPOSE: Record<string, RegExp> = {

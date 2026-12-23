@@ -17,7 +17,7 @@ export async function InviteSection({ invites, rules }: { invites: Invites; rule
   if (!isOn && joined === 0) return null;
 
   return (
-    <section>
+    <section id="invite">
       <h2 className="text-2xl">{t("Invite another company")}</h2>
       {isOn && own === "waiting" && (
         <p className="mt-4 max-w-2xl border border-accent bg-white p-4">

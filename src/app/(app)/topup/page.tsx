@@ -2,6 +2,7 @@ import { Notice } from "@/components/form";
 import { Sila } from "@/components/sila";
 import { getT, pageTitle } from "@/lib/i18n/server";
 import { requireClient } from "@/lib/auth";
+import { parseWholeAed } from "@/lib/money";
 import { getPayments } from "@/lib/payments";
 import { getWallet } from "@/lib/wallet";
 import { TopupForm } from "./topup-form";
@@ -11,7 +12,7 @@ export const generateMetadata = pageTitle("Top up");
 export default async function TopupPage({ searchParams }: PageProps<"/topup">) {
   const t = await getT();
   const { supabase } = await requireClient();
-  const [{ wallet, rules }, { cancelled }] = await Promise.all([getWallet(supabase), searchParams]);
+  const [{ wallet, rules }, { cancelled, amount }] = await Promise.all([getWallet(supabase), searchParams]);
 
   return (
     <div className="flex flex-col gap-10">
@@ -24,7 +25,11 @@ export default async function TopupPage({ searchParams }: PageProps<"/topup">) {
         <Notice tone="info">{t("You left the payment page. Nothing was charged and no credit was added.")}</Notice>
       )}
       {getPayments() ? (
-        <TopupForm rules={rules} readyFils={wallet.ready_fils} isFirst={wallet.is_first_topup} />
+        <TopupForm
+          // Another amount from a link starts again.
+          key={String(amount)}
+          startFils={typeof amount === "string" ? parseWholeAed(amount) : null}
+          rules={rules} readyFils={wallet.ready_fils} isFirst={wallet.is_first_topup} />
       ) : (
         <Notice tone="error">{t("Payments are not switched on yet. Please contact your agency.")}</Notice>
       )}

@@ -54,6 +54,68 @@
   }
 }
 
+/* Sila blinks now and then. Her mouth only moves while she speaks. */
+.sila-mouth {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sila-eyes,
+  .sila-mouth {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  .sila-eyes {
+    animation: sila-blink 5s infinite;
+  }
+
+  [data-speaking="true"] .sila-smile {
+    display: none;
+  }
+
+  [data-speaking="true"] .sila-mouth {
+    display: block;
+    animation: sila-talk 0.42s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes sila-blink {
+  0%,
+  95%,
+  100% {
+    transform: scaleY(1);
+  }
+
+  97.5% {
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes sila-talk {
+  from {
+    transform: scale(1, 0.3);
+  }
+
+  to {
+    transform: scale(0.85, 1.15);
+  }
+}
+
+/* On smaller screens her button has its own bar at the bottom, so it never covers another button. */
+@media (width < 80rem) {
+  html:has(.sila-bar) {
+    --sila-bar: 4.5rem;
+    scroll-padding-bottom: 5.5rem;
+  }
+}
+
+@media (width < 40rem) {
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
+}
+
 /* Arabic letters are joined and taller, so no tight spacing between letters or lines. */
 :is(h1, h2, h3, .tracking-tight):lang(ar) {
   letter-spacing: 0;

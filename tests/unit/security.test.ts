@@ -33,5 +33,7 @@ test("security headers are on every address", async () => {
   expect(source).toBe("/:path*");
   expect(Object.fromEntries(headers.map(({ key, value }) => [key, value]))).toMatchObject({
     "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Strict-Transport-Security": expect.stringContaining("max-age="),
+    // The microphone is for Sila on our own site only, and nothing else is allowed.
+    "Permissions-Policy": "camera=(), microphone=(self), geolocation=(), payment=(), usb=()",
   });
 });

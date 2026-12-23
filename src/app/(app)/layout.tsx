@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { MainMenu } from "@/components/main-menu";
+import { SilaChat } from "@/components/sila-chat";
 import { SiteHeader } from "@/components/site-header";
 import { requireUser } from "@/lib/auth";
 import { runBackgroundWork } from "@/lib/email/send";
@@ -48,6 +49,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       <main id="content" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-5 py-12 sm:px-8 sm:py-16">
         {children}
       </main>
+      {/* A change of language starts a new chat. */}
+      {!isAdmin && profile.guide_on && <SilaChat key={t.lang} />}
     </>
   );
 }

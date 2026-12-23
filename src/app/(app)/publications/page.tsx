@@ -3,8 +3,10 @@ import { Button, ButtonLink } from "@/components/button";
 import { CompareCheckbox, ComparePicker } from "@/components/compare-picker";
 import { INPUT } from "@/components/input-style";
 import { Sila } from "@/components/sila";
+import { westernDigits } from "@/lib/i18n";
 import { getT, pageTitle } from "@/lib/i18n/server";
 import { requireClient } from "@/lib/auth";
+import { FILS_PER_AED, parseWholeAed } from "@/lib/money";
 import { isTier, quoteStory, TIERS } from "@/lib/stories";
 import { getStoryOptions } from "@/lib/story-options";
 
@@ -26,8 +28,9 @@ export default async function PublicationsPage({ searchParams }: PageProps<"/pub
   const sector = text(params.sector);
   const market = text(params.market);
   const language = text(params.language);
+  const maxFils = parseWholeAed(westernDigits(text(params.max)));
   const affordable = params.afford === "1";
-  const isFiltered = Boolean(search || tier || sector || market || language || affordable);
+  const isFiltered = Boolean(search || tier || sector || market || language || maxFils || affordable);
 
   const priced = publications.map((publication) => ({
     ...publication,
@@ -42,6 +45,7 @@ export default async function PublicationsPage({ searchParams }: PageProps<"/pub
       (!sector || item.sectors.includes(sector)) &&
       (!market || item.markets.includes(market)) &&
       (!language || item.languages.includes(language)) &&
+      (!maxFils || item.chargeFils <= maxFils) &&
       (!affordable || item.chargeFils <= wallet.ready_fils),
   );
 
@@ -65,7 +69,7 @@ export default async function PublicationsPage({ searchParams }: PageProps<"/pub
 
       <Sila page="publications" />
       <Form
-        key={JSON.stringify([search, tier, sector, market, language, affordable])}
+        key={JSON.stringify([search, tier, sector, market, language, maxFils, affordable])}
         action="/publications"
         className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5 lg:items-end"
       >
@@ -97,7 +101,18 @@ export default async function PublicationsPage({ searchParams }: PageProps<"/pub
             </select>
           </label>
         ))}
-        <label className="flex min-h-11 cursor-pointer items-center gap-3 font-semibold lg:col-span-3">
+        <label className="flex flex-col gap-2 font-semibold">
+          {t("Highest price (AED)")}
+          <input
+            name="max"
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={12}
+            defaultValue={maxFils ? maxFils / FILS_PER_AED : ""}
+            className={INPUT}
+          />
+        </label>
+        <label className="flex min-h-12 cursor-pointer items-center gap-3 self-end font-semibold lg:col-span-2">
           <input type="checkbox" name="afford" value="1" defaultChecked={affordable} className="size-5 accent-accent" />
           {t("I can afford this")}
         </label>

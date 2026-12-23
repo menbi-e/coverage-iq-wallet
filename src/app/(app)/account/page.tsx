@@ -47,7 +47,7 @@ export default async function AccountPage() {
         ]}
       />
       {profile.role === "client" && (
-        <section className="mt-14 border-t border-line pt-10">
+        <section id="emails" className="mt-14 border-t border-line pt-10">
           <h2 className="text-2xl">{t("Emails")}</h2>
           <p className="mt-2 mb-6 text-muted">
             {t("Receipts and refunds are always sent. You find everything else in the app too.")}
@@ -60,8 +60,8 @@ export default async function AccountPage() {
           <h2 className="text-2xl">{t("Sila, your guide")}</h2>
           <p className="mt-2 mb-6 text-muted">
             {emails.guide_on
-              ? t("Sila shows one short tip per page. Without it everything works the same.")
-              : t("Sila is off. Turn it on to see one short tip per page.")}
+              ? t("Sila answers your questions and shows a short tip on each page. Everything else works the same without her.")
+              : t("Sila is off. Turn her on to ask her questions and see a short tip on each page.")}
           </p>
           <GuideSettings isOn={emails.guide_on} />
         </section>

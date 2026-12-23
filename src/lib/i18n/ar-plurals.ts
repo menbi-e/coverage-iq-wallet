@@ -89,6 +89,14 @@ export const AR_PLURALS: Record<PluralKey, ArabicPlural> = {
     other: "{n} يوم {clock}",
   },
   valid_months: counted("رصيدك صالح لمدة {#}.", MONTHS),
+  each_topup_months: counted("كل عملية شحن صالحة لمدة {#}.", MONTHS),
+  publications_match: {
+    one: "وجدت وسيلة واحدة مناسبة.",
+    two: "وجدت وسيلتين مناسبتين.",
+    few: "وجدت {n} وسائل مناسبة.",
+    many: "وجدت {n} وسيلة مناسبة.",
+    other: "وجدت {n} وسيلة مناسبة.",
+  },
   // The number itself stands above these three.
   tier_1_stories: {
     one: "خبر في وسائل وطنية من الفئة الأولى",
