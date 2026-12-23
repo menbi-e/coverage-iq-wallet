@@ -5,7 +5,8 @@ import { AmountRow } from "@/components/amount-row";
 import { Button } from "@/components/button";
 import { Notice, useFocusOnProblem } from "@/components/form";
 import { INPUT } from "@/components/input-style";
-import { formatAed, formatPercent, type MoneyRules } from "@/lib/money";
+import { useT } from "@/components/language";
+import { type MoneyRules } from "@/lib/money";
 import { canUseFreeFeature, type Reward } from "@/lib/rewards";
 import {
   betterDiscount,
@@ -16,6 +17,7 @@ import {
   type Publication,
   type StoryTerms,
 } from "@/lib/stories";
+import { westernDigits } from "@/lib/i18n";
 import { applyPromo, requestStory } from "../actions";
 
 type Values = {
@@ -48,6 +50,7 @@ export function StoryForm({
   promo: PromoCheck | null;
   publications: Publication[];
 }) {
+  const t = useT();
   const [state, formAction, pending] = useActionState(requestStory, {});
   // Kept for as long as the page is open, so sending twice is still one story.
   const [id] = useState(storyId);
@@ -77,7 +80,7 @@ export function StoryForm({
         setTypedCode(result.code);
         setCodeError(result.problem);
       } catch {
-        setCodeError("We couldn't check this code. Please try again.");
+        setCodeError(t("We couldn't check this code. Please try again."));
       }
     });
 
@@ -94,7 +97,7 @@ export function StoryForm({
       onSubmit={(event) => {
         event.preventDefault();
         if (isWaiting) {
-          setCodeError("Press Apply to use this code, or empty the box.");
+          setCodeError(t("Press Apply to use this code, or empty the box."));
           return;
         }
         const formData = new FormData(event.currentTarget);
@@ -110,21 +113,22 @@ export function StoryForm({
       <input type="hidden" name="use_free_feature" value={isFree ? "yes" : ""} />
 
       <div className="flex min-w-0 flex-col gap-6">
-        <Field name="publication_id" label="Publication" error={errors.publication_id}>
+        <Field name="publication_id" label={t("Publication")} error={errors.publication_id}>
           {(props) => (
             <select
               {...props}
               value={values.publicationId}
               onChange={(event) => set({ publicationId: event.target.value })}
             >
-              <option value="">Choose one</option>
+              <option value="">{t("Choose one")}</option>
               {Object.entries(TIERS).map(([tier, label]) => (
-                <optgroup key={tier} label={label}>
+                <optgroup key={tier} label={t(label)}>
+
                   {publications
                     .filter((item) => item.tier === tier)
                     .map((item) => (
                       <option key={item.id} value={item.id}>
-                        {item.name}, {formatAed(item.price_fils)}
+                        {t.list([item.name, t.aed(item.price_fils)])}
                       </option>
                     ))}
                 </optgroup>
@@ -132,7 +136,7 @@ export function StoryForm({
             </select>
           )}
         </Field>
-        <Field name="title" label="Story title" error={errors.title}>
+        <Field name="title" label={t("Story title")} error={errors.title}>
           {(props) => (
             <input
               {...props}
@@ -144,8 +148,8 @@ export function StoryForm({
         </Field>
         <Field
           name="description"
-          label="Short description"
-          hint="What is the news, and why does it matter?"
+          label={t("Short description")}
+          hint={t("What is the news, and why does it matter?")}
           error={errors.description}
         >
           {(props) => (
@@ -161,8 +165,8 @@ export function StoryForm({
         </Field>
         <Field
           name="files_url"
-          label="Link to files (optional)"
-          hint="For example a Google Drive or Dropbox link we can open."
+          label={t("Link to files (optional)")}
+          hint={t("For example a Google Drive or Dropbox link we can open.")}
           error={errors.files_url}
         >
           {(props) => (
@@ -178,8 +182,11 @@ export function StoryForm({
         </Field>
         <Field
           name="included_item"
-          label="Use something included (optional)"
-          hint={`Left from your top-ups: press releases ${terms.press_releases_left}, bios ${terms.bios_left}.`}
+          label={t("Use something included (optional)")}
+          hint={t("Left from your top-ups: press releases {press}, bios {bios}.", {
+            press: terms.press_releases_left,
+            bios: terms.bios_left,
+          })}
         >
           {(props) => (
             <select
@@ -187,12 +194,12 @@ export function StoryForm({
               value={values.includedItem}
               onChange={(event) => set({ includedItem: event.target.value })}
             >
-              <option value="">No, thanks</option>
+              <option value="">{t("No, thanks")}</option>
               <option value="press_release" disabled={terms.press_releases_left < 1}>
-                1 press release
+                {t("1 press release")}
               </option>
               <option value="bio" disabled={terms.bios_left < 1}>
-                1 bio
+                {t("1 bio")}
               </option>
             </select>
           )}
@@ -205,12 +212,16 @@ export function StoryForm({
               onChange={(event) => set({ useFree: event.target.checked })}
               className="size-6 shrink-0 accent-accent"
             />
-            Use my free {publication?.tier} feature. This story then costs 0 AED.
+            {t(
+              publication?.tier === "digital"
+                ? "Use my free digital feature. This story then costs 0 AED."
+                : "Use my free business feature. This story then costs 0 AED.",
+            )}
           </label>
         )}
         {!isFree && (
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-4">
-            <Field name="typed_code" label="Promo code (optional)">
+            <Field name="typed_code" label={t("Promo code (optional)")}>
               {(props) => (
                 <input
                   {...props}
@@ -222,7 +233,7 @@ export function StoryForm({
                   maxLength={20}
                   value={typedCode}
                   onChange={(event) => {
-                    setTypedCode(event.target.value);
+                    setTypedCode(westernDigits(event.target.value));
                     setCodeError(null);
                   }}
                   onKeyDown={(event) => {
@@ -234,76 +245,81 @@ export function StoryForm({
               )}
             </Field>
             <Button type="button" variant="outline" disabled={isChecking} onClick={apply}>
-              {isChecking ? "Checking..." : "Apply"}
+              {isChecking ? t("Checking...") : t("Apply")}
             </Button>
             <p id="promo-message" role="status" className="col-span-2 mt-2 text-sm font-semibold">
               {codeError ? (
                 <span className="text-danger">{codeError}</span>
               ) : (
-                applied && !isWaiting && <span className="text-ok">{applied.code}: {formatPercent(applied.bps)} off.</span>
+                applied && !isWaiting && <span className="text-ok">{t("{code}: {percent} off.", { code: applied.code, percent: t.percent(applied.bps) })}</span>
               )}
             </p>
           </div>
         )}
       </div>
 
-      <section aria-label="Summary" className="border border-line bg-white p-6 sm:p-8">
-        <h2 className="text-2xl">Before you confirm</h2>
+      <section aria-label={t("Summary")} className="border border-line bg-white p-6 sm:p-8">
+        <h2 className="text-2xl">{t("Before you confirm")}</h2>
         {publication && quote ? (
           <>
             <dl className="mt-6">
-              <AmountRow label={`Price, ${publication.name}`} value={formatAed(quote.priceFils)} />
+              <AmountRow label={t("Price, {outlet}", { outlet: publication.name })} value={t.aed(quote.priceFils)} />
               {isFree ? (
-                <AmountRow label="Free feature" value={`- ${formatAed(quote.priceFils)}`} />
+                <AmountRow label={t("Free feature")} value={t.signedAed(-quote.priceFils)} />
               ) : (
                 <AmountRow
-                  label="Discount"
-                  value={quote.discountFils ? `- ${formatAed(quote.discountFils)}` : "None"}
+                  label={t("Discount")}
+                  value={quote.discountFils ? t.signedAed(-quote.discountFils) : t("None")}
                 />
               )}
-              <AmountRow strong label="To put on hold" value={formatAed(charge)} />
+              <AmountRow strong label={t("To put on hold")} value={t.aed(charge)} />
               <AmountRow
-                label="Ready to spend now"
-                value={formatAed(wallet.ready_fils)}
+                label={t("Ready to spend now")}
+                value={t.aed(wallet.ready_fils)}
               />
               {shortfall <= 0 && (
-                <AmountRow label="Ready to spend after" value={formatAed(-shortfall)} />
+                <AmountRow label={t("Ready to spend after")} value={t.aed(-shortfall)} />
               )}
             </dl>
             {!isFree && quote.discountFils > 0 && (
               <p className="mt-4 text-sm text-muted">
                 {discount.usesPromo
-                  ? `${formatPercent(discount.bps)} off with code ${applied?.code}`
-                  : discountWhy(terms.discount_bps, rules)}
+                  ? t("{percent} off with code {code}", {
+                      percent: t.percent(discount.bps),
+                      code: applied?.code ?? "",
+                    })
+                  : discountWhy(terms.discount_bps, rules, t)}
                 .
               </p>
             )}
             {!isFree && applied && (terms.discount_bps > 0 || !discount.usesPromo) && (
               <p className="mt-2 text-sm text-muted">
                 {discount.usesPromo
-                  ? "You get the better of your two discounts, not both."
-                  : `Your discount for several stories is just as good or better, so ${applied.code} isn't used up.`}
+                  ? t("You get the better of your two discounts, not both.")
+                  : t("Your discount for several stories is just as good or better, so {code} isn't used up.", {
+                      code: applied.code,
+                    })}
               </p>
             )}
-            <p className="mt-6 font-semibold">{isFree ? "This story costs 0 AED, also when it is live." : "No credit is taken until your story is live."}</p>
+            <p className="mt-6 font-semibold">{isFree ? t("This story costs 0 AED, also when it is live.") : t("No credit is taken until your story is live.")}</p>
             <p className="mt-2 text-sm text-muted">
-              Usually takes about {publication.turnaround_days} days. Sample prices. Editors always
-              decide what they publish.
+              {t.n("usually_takes", publication.turnaround_days)}{" "}
+              {t("Sample prices. Editors always decide what they publish.")}
             </p>
           </>
         ) : (
-          <p className="mt-6 text-muted">Choose a publication to see the price.</p>
+          <p className="mt-6 text-muted">{t("Choose a publication to see the price.")}</p>
         )}
         <div className="mt-8 flex flex-col gap-4">
           {quote && shortfall > 0 && (
             <Notice tone="warning">
-              You need {formatAed(shortfall)} more. Save this as a draft, top up, then finish it.
+              {t("You need {amount} more. Save this as a draft, top up, then finish it.", { amount: t.aed(shortfall) })}
             </Notice>
           )}
           {state.error && <Notice tone="error">{state.error}</Notice>}
-          {state.fieldErrors && <Notice tone="error">Please check the marked fields.</Notice>}
+          {state.fieldErrors && <Notice tone="error">{t("Please check the marked fields.")}</Notice>}
           <Button type="submit" disabled={pending} className="w-full">
-            {pending ? "Sending..." : quote && shortfall > 0 ? "Save draft" : "Confirm request"}
+            {pending ? t("Sending...") : quote && shortfall > 0 ? t("Save draft") : t("Confirm request")}
           </Button>
         </div>
       </section>

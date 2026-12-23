@@ -1,5 +1,5 @@
-import { formatDate } from "./dates";
-import { formatAed, formatPercent, type MoneyRules } from "./money";
+import type { Phrase, T } from "./i18n";
+import type { MoneyRules } from "./money";
 import { REWARD_TIERS, rewardProgress, type Reward } from "./rewards";
 import type { StoryStatus } from "./supabase/types";
 
@@ -23,87 +23,106 @@ export type GuideData = {
 
 /** The first steps of a new client, from real data. Null once all are done. */
 export function welcomeSteps({ name, companyName, hasToppedUp, stories }: GuideData) {
-  const steps = [
+  const steps: { label: Phrase; next: Phrase; href: string; isDone: boolean }[] = [
     {
       label: "Complete your details",
+      next: "Next: complete your details.",
       href: "/account",
       // "My company" is what the database fills in when the name is missing.
       isDone: Boolean(name.trim() && companyName.trim()) && companyName.trim().toLowerCase() !== "my company",
     },
-    { label: "Top up", href: "/topup", isDone: hasToppedUp },
-    { label: "Request your first story", href: "/planner", isDone: stories.some(({ status }) => status !== "draft") },
+    { label: "Top up", next: "Next: top up.", href: "/topup", isDone: hasToppedUp },
+    {
+      label: "Request your first story",
+      next: "Next: request your first story.",
+      href: "/planner",
+      isDone: stories.some(({ status }) => status !== "draft"),
+    },
   ];
   return steps.every(({ isDone }) => isDone) ? null : steps;
 }
 
-const stories = (count: number) => `${count} ${count === 1 ? "story" : "stories"}`;
-
 /** One short tip for a page. Always from the client's own numbers. */
-export function guideTip(page: GuidePage, data: GuideData): string {
+export function guideTip(page: GuidePage, data: GuideData, t: T): string {
   const { wallet, rules, discounts, rewards, prices, unread } = data;
-  const ready = formatAed(wallet.ready_fils);
+  const ready = t.aed(wallet.ready_fils);
+  const held = t.aed(wallet.held_fils);
   const count = (...statuses: StoryStatus[]) => data.stories.filter(({ status }) => statuses.includes(status)).length;
   const drafts = count("draft");
   const running = count("requested", "pitching", "secured");
   const toChoose = data.stories.filter((story) => story.ended_by === "outlet" && !story.next_choice).length;
   const affordable = prices.filter((price) => price - Math.floor((price * discounts[0]) / 10_000) <= wallet.ready_fils).length;
   const firstDiscount = discounts.findIndex((bps) => bps > 0);
+  const percent = t.percent(discounts[Math.max(firstDiscount, 0)]);
+  const expiring = wallet.expiring_fils > 0 &&
+    wallet.next_expiry && { amount: t.aed(wallet.expiring_fils), date: t.date(wallet.next_expiry) };
 
   switch (page) {
     case "home":
-      if (toChoose) return `${stories(toChoose)} didn't get published. Open My stories and choose what to do next.`;
-      if (wallet.expiring_fils > 0 && wallet.next_expiry)
-        return `${formatAed(wallet.expiring_fils)} of your credit expires soon, starting on ${formatDate(wallet.next_expiry)}. Use it for a story first.`;
-      if (drafts) return `You have ${drafts} ${drafts === 1 ? "draft" : "drafts"} waiting in My stories.`;
+      if (toChoose) return t.n("home_not_published", toChoose);
+      if (expiring)
+        return t("{amount} of your credit expires soon, starting on {date}. Use it for a story first.", expiring);
+      if (drafts) return t.n("home_drafts", drafts);
       return affordable
-        ? `Your ${ready} covers a story in ${affordable} of our ${prices.length} publications.`
-        : `You have ${ready} ready to spend. Top up to request a story.`;
+        ? t.n("covers_publications", affordable, { ready, all: prices.length })
+        : t("You have {ready} ready to spend. Top up to request a story.", { ready });
     case "publications":
     case "compare":
-      if (firstDiscount === 0) return `Your ${formatPercent(discounts[0])} discount is already taken off the prices here.`;
+      if (firstDiscount === 0) return t("Your {percent} discount is already taken off the prices here.", { percent });
       return affordable
-        ? `You can afford ${affordable} of our ${prices.length} publications with ${ready}.`
-        : `You have ${ready} ready to spend. A top-up opens these publications for you.`;
+        ? t.n("can_afford", affordable, { ready, all: prices.length })
+        : t("You have {ready} ready to spend. A top-up opens these publications for you.", { ready });
     case "planner":
       return wallet.ready_fils > 0
-        ? `Your budget can be up to ${ready}. That is what you have ready to spend.`
-        : "You need credit before you can plan. Your credit stays yours until your story is live.";
+        ? t("Your budget can be up to {ready}. That is what you have ready to spend.", { ready })
+        : t("You need credit before you can plan. Your credit stays yours until your story is live.");
     case "new_story":
-      if (firstDiscount === 0) return `This story gets ${formatPercent(discounts[0])} off, because you requested several.`;
-      if (firstDiscount > 0)
-        return `Request ${stories(firstDiscount)} now, and the next one gets ${formatPercent(discounts[firstDiscount])} off.`;
-      return `You have ${ready} ready to spend.`;
+      if (firstDiscount === 0) return t("This story gets {percent} off, because you requested several.", { percent });
+      if (firstDiscount > 0) return t.n("next_discount", firstDiscount, { percent });
+      return t("You have {ready} ready to spend.", { ready });
     case "stories":
-      if (toChoose) return `${stories(toChoose)} didn't get published. Open it and choose what to do next.`;
-      if (drafts) return `${drafts === 1 ? "1 draft is" : `${drafts} drafts are`} not sent yet. Open one to finish it.`;
-      return running
-        ? `${stories(running)} on the way, with ${formatAed(wallet.held_fils)} on hold. It is only charged when a story is live.`
-        : `You have ${stories(count("live"))} live and none on the way.`;
+      if (toChoose) return t.n("stories_not_published", toChoose);
+      if (drafts) return t.n("stories_drafts", drafts);
+      return running ? t.n("stories_running", running, { held }) : t.n("stories_live_only", count("live"));
     case "story":
       return wallet.held_fils > 0
-        ? `You have ${formatAed(wallet.held_fils)} on hold for all your stories. It is only charged when a story is live.`
-        : "You have nothing on hold now. A new story only takes credit when it is live.";
+        ? t("You have {held} on hold for all your stories. It is only charged when a story is live.", { held })
+        : t("You have nothing on hold now. A new story only takes credit when it is live.");
     case "rewards": {
       const { current, next, missing } = rewardProgress(rewards);
-      if (next) return `${formatAed(missing)} more on live stories brings you to ${REWARD_TIERS[next.tier]}.`;
-      return current ? `You are on ${REWARD_TIERS[current.tier]}, the highest tier.` : "Live stories bring you rewards.";
+      if (next)
+        return t("{amount} more on live stories brings you to {tier}.", {
+          amount: t.aed(missing),
+          tier: t(REWARD_TIERS[next.tier]),
+        });
+      return current
+        ? t("You are on {tier}, the highest tier.", { tier: t(REWARD_TIERS[current.tier]) })
+        : t("Live stories bring you rewards.");
     }
     case "topup":
-      if (!data.hasToppedUp) return `Your first top-up starts at ${formatAed(rules.first_topup_min_fils)}.`;
+      if (!data.hasToppedUp)
+        return t("Your first top-up starts at {amount}.", { amount: t.aed(rules.first_topup_min_fils) });
       return rules.bonus_1_bps > 0
-        ? `You have ${ready}. From ${formatAed(rules.bonus_1_from_fils)} you get ${formatPercent(rules.bonus_1_bps)} extra as bonus.`
-        : `You have ${ready} ready to spend.`;
+        ? t("You have {ready}. From {amount} you get {percent} extra as bonus.", {
+            ready,
+            amount: t.aed(rules.bonus_1_from_fils),
+            percent: t.percent(rules.bonus_1_bps),
+          })
+        : t("You have {ready} ready to spend.", { ready });
     case "transactions":
-      return wallet.expiring_fils > 0 && wallet.next_expiry
-        ? `${formatAed(wallet.expiring_fils)} expires soon, starting on ${formatDate(wallet.next_expiry)}.`
-        : `None of your credit expires in the next ${rules.expiry_warning_days} days.`;
+      return expiring
+        ? t("{amount} expires soon, starting on {date}.", expiring)
+        : t.n("nothing_expires", rules.expiry_warning_days);
     case "statement":
-      return `Your balance now is ${formatAed(wallet.ready_fils + wallet.held_fils)}, with ${formatAed(wallet.held_fils)} of it on hold.`;
+      return t("Your balance now is {total}, with {held} of it on hold.", {
+        total: t.aed(wallet.ready_fils + wallet.held_fils),
+        held,
+      });
     case "receipt":
-      return `You have ${ready} ready to spend. All your top-ups are on the Transactions page.`;
+      return t("You have {ready} ready to spend. All your top-ups are on the Transactions page.", { ready });
     case "notifications":
-      return unread ? `You have ${unread} unread. The newest one is on top.` : "You have read everything.";
+      return unread ? t.n("guide_unread", unread) : t("You have read everything.");
     case "account":
-      return "You can turn me off here at any time. Everything else keeps working.";
+      return t("You can turn me off here at any time. Everything else keeps working.");
   }
 }

@@ -1,11 +1,13 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useT } from "@/components/language";
 import { Button } from "./button";
 import { INPUT } from "./input-style";
 
 /** A link with a copy button. If copying isn't allowed, the link gets selected. */
 export function CopyLink({ label, href }: { label: string; href: string }) {
+  const t = useT();
   const input = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState("");
 
@@ -13,9 +15,9 @@ export function CopyLink({ label, href }: { label: string; href: string }) {
     input.current?.select();
     try {
       await navigator.clipboard.writeText(href);
-      setMessage("Copied. Paste it in a message.");
+      setMessage(t("Copied. Paste it in a message."));
     } catch {
-      setMessage("The link is selected. Copy it from there.");
+      setMessage(t("The link is selected. Copy it from there."));
     }
   }
 
@@ -23,10 +25,13 @@ export function CopyLink({ label, href }: { label: string; href: string }) {
     <div className="flex max-w-xl flex-col gap-3">
       <label className="flex flex-col gap-2 font-semibold">
         {label}
-        <input ref={input} readOnly value={href} className={INPUT} onFocus={(event) => event.target.select()} />
+        <input
+          ref={input}
+          dir="ltr"
+          readOnly value={href} className={INPUT} onFocus={(event) => event.target.select()} />
       </label>
       <Button type="button" onClick={copy} className="w-full sm:w-auto sm:self-start">
-        Copy link
+        {t("Copy link")}
       </Button>
       <p role="status" className="text-sm text-muted">
         {message}

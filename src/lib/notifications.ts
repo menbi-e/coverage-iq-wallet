@@ -1,4 +1,6 @@
 import "server-only";
+import type { T } from "./i18n";
+import { madeText } from "./i18n/made";
 import { notificationText } from "./stories";
 import type { createClient } from "./supabase/server";
 import type { Database } from "./supabase/types";
@@ -32,13 +34,14 @@ type Notifications = NonNullable<Awaited<ReturnType<typeof queryNotifications>>[
 export const showNotifications = (
   notifications: Notifications,
   nudges: Database["public"]["Functions"]["my_nudges"]["Returns"],
+  t: T,
 ) =>
   notifications.flatMap((item) => {
     if (item.kind !== "nudge") {
-      const outlet = item.story?.publication_name ?? "the publication";
+      const outlet = item.story?.publication_name ?? t("the publication");
       const isFree = item.story?.free_feature_tier != null;
-      return [{ ...item, ...notificationText(item.kind, outlet, item.amount_fils, isFree) }];
+      return [{ ...item, ...notificationText(item.kind, outlet, item.amount_fils, isFree, t) }];
     }
     const nudge = nudges.find(({ kind, key }) => kind === item.nudge_kind && key === item.nudge_key);
-    return nudge ? [{ ...item, title: nudge.title, text: nudge.body }] : [];
+    return nudge ? [{ ...item, title: madeText(nudge.title, t), text: madeText(nudge.body, t) }] : [];
   });

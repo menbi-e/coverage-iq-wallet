@@ -42,6 +42,8 @@ export async function proxy(request: NextRequest) {
   const policy = contentPolicy(btoa(crypto.randomUUID()));
   // Next.js reads the nonce from here and puts it on its own scripts.
   request.headers.set("Content-Security-Policy", policy);
+  // The app layout uses this to send people back after setting their language.
+  request.headers.set("x-path", request.nextUrl.pathname + request.nextUrl.search);
   const proceed = () => {
     const next = NextResponse.next({ request: { headers: request.headers } });
     next.headers.set("Content-Security-Policy", policy);
@@ -95,5 +97,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/|api/|auth/confirm|favicon.ico$).*)"],
+  matcher: ["/((?!_next/|fonts/|api/|auth/confirm|favicon.ico$).*)"],
 };

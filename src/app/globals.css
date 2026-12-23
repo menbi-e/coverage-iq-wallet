@@ -1,5 +1,14 @@
 @import "tailwindcss";
 
+/* Arabic letters only. src/app/layout.tsx uses it on Arabic pages. */
+@font-face {
+  font-family: "Readex Pro";
+  src: url("/fonts/readex-pro-arabic.woff2") format("woff2");
+  font-weight: 160 700;
+  font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+FB50-FDFF, U+FE70-FEFC;
+}
+
 @theme inline {
   --color-paper: #faf9f7;
   --color-ink: #141312;
@@ -43,4 +52,19 @@
     outline: 2px solid var(--color-accent);
     outline-offset: 3px;
   }
+}
+
+/* Arabic letters are joined and taller, so no tight spacing between letters or lines. */
+:is(h1, h2, h3, .tracking-tight):lang(ar) {
+  letter-spacing: 0;
+}
+
+:is(h1, h2, h3):lang(ar) {
+  line-height: 1.4;
+}
+
+/* Emails, passwords, links and numbers are typed left to right in Arabic too. */
+[dir="rtl"] input:is([type="email"], [type="password"], [type="url"], [type="number"], [inputmode="numeric"], [dir="ltr"]) {
+  direction: ltr;
+  text-align: right;
 }

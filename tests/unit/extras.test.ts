@@ -4,6 +4,7 @@ import { imageExtension } from "@/lib/images";
 import { dubaiMonth, makeStatement, monthsBetween } from "@/lib/statement";
 import { TRANSACTION_TYPES, type Transaction } from "@/lib/transactions";
 import type { TransactionType } from "@/lib/supabase/types";
+import { EN } from "@/lib/i18n";
 
 test("months follow Dubai time", () => {
   expect(dubaiMonth("2026-11-30T19:59:59Z")).toBe("2026-11");
@@ -38,11 +39,11 @@ test("images are known by their content, not their name", () => {
 });
 
 test("locked badges say how to earn them", () => {
-  const none = badges({ live_stories: 0, publication_tiers: [], streak: 0, best_streak: 0 });
+  const none = badges({ live_stories: 0, publication_tiers: [], streak: 0, best_streak: 0 }, EN);
   expect(none.map(({ isEarned }) => isEarned)).toEqual([false, false, false, false]);
-  const some = badges({ live_stories: 5, publication_tiers: ["digital", "tier_1"], streak: 1, best_streak: 3 });
+  const some = badges({ live_stories: 5, publication_tiers: ["digital", "tier_1"], streak: 1, best_streak: 3 }, EN);
   expect(some.map(({ isEarned }) => isEarned)).toEqual([true, true, false, true]);
   expect(some[2].how).toContain("Business");
   expect(some[2].how).not.toContain("Digital");
-  expect(streakText({ live_stories: 1, publication_tiers: [], streak: 1, best_streak: 1 })).toContain("1 month in a row");
+  expect(streakText({ live_stories: 1, publication_tiers: [], streak: 1, best_streak: 1 }, EN)).toContain("1 month in a row");
 });

@@ -11,6 +11,7 @@ import { requireAdmin } from "@/lib/auth";
 import { getClientCredit } from "@/lib/client-credit";
 import { formatDate } from "@/lib/dates";
 import { readyFeatures, REWARD_TIERS, rewardProgress } from "@/lib/rewards";
+import { EN } from "@/lib/i18n";
 import { formatAed, receiptName } from "@/lib/money";
 import { queryOwnStories, toListItem } from "@/lib/own-stories";
 import { queryTransactions } from "@/lib/transactions-query";
@@ -55,7 +56,7 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/a
     throw new Error(`Could not load transactions: ${transactions.error.message}`);
   const client = company.data;
   const { spent, current } = rewardProgress(rewards.data);
-  const free = readyFeatures(rewards.data);
+  const free = readyFeatures(rewards.data, EN);
   const history = transactions.data ?? [];
 
   return (

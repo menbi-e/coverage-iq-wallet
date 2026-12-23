@@ -1,9 +1,10 @@
 import "server-only";
 import PDFDocument from "pdfkit";
 import { formatDate, formatDateTime } from "./dates";
+import { EN } from "./i18n";
 import { formatAed } from "./money";
 import { fontPath, writeText } from "./pdf-text";
-import { monthName, notes, signedAed, type Statement } from "./statement";
+import { notes, type Statement } from "./statement";
 
 const LEFT = 48;
 const RIGHT = 547;
@@ -21,7 +22,7 @@ export function statementPdf(
   statement: Statement & { month: string; isRunning: boolean },
   companyName: string,
 ): Promise<Buffer> {
-  const title = `Statement, ${monthName(statement.month)}`;
+  const title = `Statement, ${EN.month(statement.month)}`;
   const doc = new PDFDocument({
     size: "A4",
     margin: 0,
@@ -58,11 +59,11 @@ export function statementPdf(
     y += writeText(doc, label, { x: LEFT, width: 280, y: y + 6, ...style }) + 12;
   };
   row("Opening balance", formatAed(statement.opening), true);
-  for (const [label, fils] of statement.changes) row(label, signedAed(fils));
+  for (const [label, fils] of statement.changes) row(label, EN.signedAed(fils));
   row(statement.isRunning ? "Balance now" : "Closing balance", formatAed(statement.closing), true);
   rule(y);
   y += 10;
-  y += writeText(doc, notes(statement).join(" "), { ...full, y, color: MUTED });
+  y += writeText(doc, notes(statement, EN).join(" "), { ...full, y, color: MUTED });
 
   y += 24;
   y += writeText(doc, "Transactions", { ...full, y, size: 15, weight: "heading" }) + 8;
@@ -92,8 +93,8 @@ export function statementPdf(
     rule(y);
     y += 7;
     writeText(doc, formatDate(entry.date), { ...COLUMNS.date, y });
-    writeText(doc, entry.amount, { ...COLUMNS.amount, y });
-    writeText(doc, entry.total, { ...COLUMNS.total, y });
+    writeText(doc, EN.signedAed(entry.change, entry.size), { ...COLUMNS.amount, y });
+    writeText(doc, formatAed(entry.total), { ...COLUMNS.total, y });
     for (const [text, weight, color] of texts) y += writeText(doc, text, { ...COLUMNS.text, y, weight, color });
     y += 7;
   }

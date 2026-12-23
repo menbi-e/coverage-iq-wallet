@@ -12,6 +12,7 @@ import {
   type ComponentProps,
   type ReactNode,
 } from "react";
+import { useT } from "@/components/language";
 import type { FormState } from "@/lib/form";
 import { AmountRow } from "./amount-row";
 import { Button } from "./button";
@@ -35,6 +36,7 @@ export function ReviewForm({
   submitVariant?: "primary" | "outline";
   children: ReactNode;
 }) {
+  const t = useT();
   const [state, dispatch, pending] = useActionState(action, {});
   // The review the person went back from.
   const [left, setLeft] = useState<FormState | null>(null);
@@ -64,16 +66,16 @@ export function ReviewForm({
         <div className="flex flex-col gap-6">
           <Errors value={state.fieldErrors ?? {}}>{children}</Errors>
           {state.error && <Notice tone="error">{state.error}</Notice>}
-          {state.fieldErrors && <Notice tone="error">Please check the marked fields.</Notice>}
+          {state.fieldErrors && <Notice tone="error">{t("Please check the marked fields.")}</Notice>}
           {!review && (
             <Button type="submit" variant={submitVariant} disabled={pending} className="w-full">
-              {pending ? "Checking..." : submitLabel}
+              {pending ? t("Checking...") : submitLabel}
             </Button>
           )}
         </div>
       </div>
       {review && (
-        <section aria-label="Check and confirm" className="border border-ink bg-white p-6 sm:p-8">
+        <section aria-label={t("Check and confirm")} className="border border-ink bg-white p-6 sm:p-8">
           <h2 ref={heading} tabIndex={-1} className="text-2xl">
             {review.title}
           </h2>
@@ -89,10 +91,10 @@ export function ReviewForm({
               </Notice>
             ))}
             <Button type="submit" disabled={pending} className="w-full">
-              {pending ? "Saving..." : review.confirm}
+              {pending ? t("Saving...") : review.confirm}
             </Button>
             <Button type="button" variant="outline" disabled={pending} onClick={() => setLeft(state)} className="w-full">
-              Go back
+              {t("Go back")}
             </Button>
           </div>
         </section>

@@ -1,13 +1,13 @@
 import { randomUUID } from "node:crypto";
-import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Sila } from "@/components/sila";
+import { getT, pageTitle } from "@/lib/i18n/server";
 import { requireClient } from "@/lib/auth";
 import { checkPromo, getStoryOptions } from "@/lib/story-options";
 import { isUuid } from "@/lib/uuid";
 import { StoryForm } from "./story-form";
 
-export const metadata: Metadata = { title: "Request a story" };
+export const generateMetadata = pageTitle("Request a story");
 
 /**
  * ?publication= starts a new request, ?draft= finishes a draft, and ?from=
@@ -15,6 +15,7 @@ export const metadata: Metadata = { title: "Request a story" };
  * ?free=1 ticks the free feature.
  */
 export default async function NewStoryPage({ searchParams }: PageProps<"/stories/new">) {
+  const t = await getT();
   const { supabase, profile } = await requireClient();
   const [options, params] = await Promise.all([getStoryOptions(supabase, profile.company.id), searchParams]);
 
@@ -35,13 +36,13 @@ export default async function NewStoryPage({ searchParams }: PageProps<"/stories
   }
   const draft = params.draft ? source : null;
   const typedCode = source?.promo_code ?? params.code;
-  const promo = typeof typedCode === "string" && typedCode ? await checkPromo(supabase, typedCode) : null;
+  const promo = typeof typedCode === "string" && typedCode ? await checkPromo(supabase, typedCode, t) : null;
   const wanted = draft?.publication_id ?? params.publication;
 
   return (
     <div className="flex flex-col gap-10">
       <h1 className="text-4xl sm:text-5xl">
-        {draft ? "Finish your request" : source ? "Try another publication" : "Request a story"}
+        {draft ? t("Finish your request") : source ? t("Try another publication") : t("Request a story")}
       </h1>
       <Sila page="new_story" />
       <StoryForm

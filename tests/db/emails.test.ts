@@ -96,8 +96,31 @@ test("a top-up sends one receipt, a live story one email with the exact amount",
   expect(found.filter((subject) => /^Your story is live in .+, 4,500 AED deducted$/.test(subject))).toHaveLength(1);
   expect(new Set((await queue(client)).map(({ status }) => status))).toEqual(new Set(["sent"]));
   expect(found).toHaveLength((await queue(client)).length);
-  const receipt = decode(mails(client)[0].raw);
+  const receipt = decode(mails(client).find(({ raw }) => raw.includes("Subject: Your receipt"))!.raw);
   for (const text of ["27,000 AED", "1,250 AED", "26,250 AED", "From: Coverage IQ <agency@example.com>"]) expect(receipt).toContain(text);
+});
+
+test("emails are in the language the client chose, and staff's stay in English", async () => {
+  const [client, admin] = await Promise.all([newPerson(), newPerson("admin")]);
+  await rows("update public.profiles set language = 'ar' where id = any($1)", [[client.id, admin.id]]);
+  await topUp(client, aed(25_000));
+  await placeStory(client, admin, aed(4_500), "live");
+  await run();
+  expect(mails(client)).toHaveLength((await queue(client)).length);
+  const texts = mails(client).map(({ raw }) => decode(raw));
+  expect(texts.length).toBeGreaterThan(1);
+  for (const text of texts) expect(text).toContain('<html lang="ar" dir="rtl">');
+  expect(texts.some((text) => text.includes("27,000 درهم"))).toBe(true);
+  const languages = await rows<{ language: string }>(
+    `select public.email_language(id) as language from public.emails where user_id = $1`, [client.id],
+  );
+  expect(new Set(languages.map(({ language }) => language))).toEqual(new Set(["ar"]));
+
+  await rows("update public.profiles set role = 'admin' where id = $1", [client.id]);
+  const [asAdmin] = await rows<{ language: string }>(
+    `select public.email_language(id) as language from public.emails where user_id = $1 limit 1`, [client.id],
+  );
+  expect(asAdmin.language).not.toBe("ar");
 });
 
 test("a wrong password or no server changes nothing in the wallet, and the email goes out later", async () => {

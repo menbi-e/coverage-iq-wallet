@@ -1,8 +1,12 @@
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { MainMenu } from "@/components/main-menu";
 import { SiteHeader } from "@/components/site-header";
 import { requireUser } from "@/lib/auth";
 import { runBackgroundWork } from "@/lib/email/send";
+import type { Phrase } from "@/lib/i18n";
+import { getT } from "@/lib/i18n/server";
 import { countUnread } from "@/lib/notifications";
 
 const ADMIN_LINKS = [
@@ -15,7 +19,7 @@ const ADMIN_LINKS = [
   { href: "/admin/rules", label: "Rules" },
   { href: "/admin/audit", label: "Audit log" },
 ];
-const CLIENT_LINKS = [
+const CLIENT_LINKS: { href: string; label: Phrase }[] = [
   { href: "/home", label: "Home" },
   { href: "/publications", label: "Publications" },
   { href: "/planner", label: "Planner" },
@@ -30,7 +34,11 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   // answered. Emails that failed before get their next try here too.
   after(() => runBackgroundWork());
   const isAdmin = profile.role === "admin";
-  const links = isAdmin ? ADMIN_LINKS : CLIENT_LINKS;
+  const t = await getT();
+  const language = isAdmin ? "en" : profile.language;
+  if (language && language !== t.lang)
+    redirect(`/language?back=${encodeURIComponent((await headers()).get("x-path") ?? "/")}`);
+  const links = isAdmin ? ADMIN_LINKS : CLIENT_LINKS.map(({ href, label }) => ({ href, label: t(label) }));
 
   return (
     <>

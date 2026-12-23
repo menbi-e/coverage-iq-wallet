@@ -1,26 +1,26 @@
-import { formatAed } from "./money";
+import type { Phrase, T } from "./i18n";
 import type { Publication } from "./stories";
 import type { Database, RewardTier } from "./supabase/types";
 
 export type Reward = Database["public"]["Functions"]["client_rewards"]["Returns"][number];
 
-export const REWARD_TIERS: Record<RewardTier, string> = {
+export const REWARD_TIERS: Record<RewardTier, Phrase> = {
   silver: "Silver",
   gold: "Gold",
   platinum: "Platinum",
 };
 
 /** "2 free digital features" */
-export const featureName = ({ feature }: Pick<Reward, "feature">, count: number) =>
-  `${count} free ${feature} ${count === 1 ? "feature" : "features"}`;
+export const featureName = ({ feature }: Pick<Reward, "feature">, count: number, t: T) =>
+  t.n(feature === "digital" ? "free_digital" : "free_business", count);
 
 /** What can be used now, with the same features of different tiers together. */
-export const readyFeatures = (rewards: Reward[]) =>
+export const readyFeatures = (rewards: Reward[], t: T) =>
   (["digital", "business"] as const).flatMap((feature) => {
     const ready = rewards.filter((reward) => reward.feature === feature && reward.available > 0);
     if (!ready.length) return [];
     const count = ready.reduce((sum, { available }) => sum + available, 0);
-    return [{ feature, name: featureName({ feature }, count), max_price_fils: ready[0].max_price_fils }];
+    return [{ feature, name: featureName({ feature }, count, t), max_price_fils: ready[0].max_price_fils }];
   });
 
 /** The highest tier reached, the next one, and how much is missing. */
@@ -51,11 +51,16 @@ export const canUseFreeFeature = (
   );
 
 /** What a tier gives, in words. */
-export function tierPerks(reward: Reward): string[] {
+export function tierPerks(reward: Reward, t: T): string[] {
   return [
     ...(reward.given > 0
-      ? [`${featureName(reward, reward.given)}, worth up to ${formatAed(reward.max_price_fils)}${reward.given > 1 ? " each" : ""}`]
+      ? [
+          t(reward.given > 1 ? "{features}, worth up to {amount} each" : "{features}, worth up to {amount}", {
+            features: featureName(reward, reward.given, t),
+            amount: t.aed(reward.max_price_fils),
+          }),
+        ]
       : []),
-    ...(reward.has_priority ? ["Priority pitching"] : []),
+    ...(reward.has_priority ? [t("Priority pitching")] : []),
   ];
 }

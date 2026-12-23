@@ -62,8 +62,19 @@ They are in `supabase/migrations/20261228120000_planner_and_guide.sql`.
 
 - Suggestions are fixed rules in `src/lib/planner.ts`: goal, sector, price and order. No AI. The page shows the same rules in words, so change both together. They only use what admins fill in on the Publications page, like markets, languages and sectors.
 - `request_plan` calls the normal `request_story` for each story, in one transaction. If one fails, goes over the budget or over the balance, nothing is requested. The same plan sent twice counts once.
-- Sila, the guide, only reads. Tips are in `src/lib/guide.ts`. If its data can't be loaded it isn't shown and the page works. "Listen" uses the browser's own English voice, and is hidden when there is none.
+- Sila, the guide, only reads. Tips are in `src/lib/guide.ts`. If its data can't be loaded it isn't shown and the page works. "Listen" uses the browser's own voice in the page's language, and is hidden when there is none.
 - Closing the guide lasts until the browser is closed. Turning it off is saved on the profile.
+
+## How English and Arabic work
+
+- Visitors and clients choose with the switch in the header. It is kept in a cookie, and on the client's profile, so it follows them to other devices and into their emails. The admin side, receipts and PDFs are always in English.
+- In the code, the English sentence is the key: `t("Top up")`. Its Arabic version is in `src/lib/i18n/ar.ts`. To change Arabic text, change it there. To change English text, change it in both places.
+- Words that change with a number, like "3 days", are in `plurals.ts` and `ar-plurals.ts`.
+- A sentence without Arabic fails `npm run typecheck` and `npm run build`. `tests/unit/arabic.test.ts` also fails for text written straight into a page, and for phrases nobody uses.
+- What people type stays as it is: names, story texts, reasons, promo codes. So do reminder texts and publication details that staff changed. The first ones we came with have Arabic versions in `made.ts` and `seed.ts`.
+- Use `ms-`, `me-`, `ps-`, `pe-`, `start-` and `end-` instead of left and right, so pages mirror by themselves.
+- The Arabic font is Readex Pro, in `public/fonts`. It is only loaded on Arabic pages.
+- The confirm and password emails are sent by Supabase. Their texts are in Supabase under Authentication, Emails.
 
 ## How the app is protected
 

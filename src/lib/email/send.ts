@@ -1,5 +1,7 @@
 import "server-only";
 import { appUrl } from "../app-url";
+import { EN } from "../i18n";
+import { ARABIC } from "../i18n/arabic";
 import { createServiceClient } from "../supabase/service";
 import { renderEmail, type QueuedEmail } from "./content";
 import { openMailer, type MailServer } from "./smtp";
@@ -62,11 +64,14 @@ async function sendDueEmails(
       if (claimError) throw new Error(claimError.message);
       if (!data) return;
       const email = data as unknown as QueuedEmail;
+      const { data: lang, error: langError } = await db.rpc("email_language", { p_email_id: email.id });
+      // English is better than no email.
+      if (langError) console.error("Could not read the language", langError.message);
       const result = await mailer.send({
         id: `email-${email.id}`,
         from: { name: settings.name, address: settings.user },
         to: { name: email.to_name, address: email.to_email },
-        ...renderEmail(email, appUrl()),
+        ...renderEmail(email, appUrl(), lang === "ar" ? ARABIC : EN),
       });
       if (result.error) console.error("Email problem", email.id, result.outcome, result.error);
       const { error: saveError } = await db.rpc("finish_email", {

@@ -173,6 +173,7 @@ test("no logged-in user can call a function that changes a balance", async () =>
     ["run_nudges", {}],
     ["emails_due", {}],
     ["claim_email", {}],
+    ["email_language", { p_email_id: 1 }],
     ["finish_email", { p_email_id: 1, p_outcome: "sent" }],
     ["set_email_connection", { p_error: null }],
     ["update_rules", { p_admin_id: admin.id, p_version: 1, p_changes: { vat_bps: 0 }, p_reason: "x" }],
@@ -317,4 +318,14 @@ test("each person turns only their own guide off, and discounts count only own s
   expect(await read()).toEqual([{ id: alice.id, guide_on: false }, { id: bob.id, guide_on: true }]);
   expect((await alice.api.from("profiles").update({ guide_on: true, role: "admin" } as never).eq("id", alice.id)).error?.code).toBe("42501");
   expect((await bob.api.rpc("my_next_discounts")).data).toEqual([0, 0, 500, 500, 500]);
+});
+
+test("each client changes only their own language, to one we have, and never their role", async () => {
+  const set = (api: SupabaseClient, id: string, values: object) => api.from("profiles").update(values).eq("id", id).select("id");
+  const read = () => rows("select language from public.profiles where id = any($1) order by id = $2", [[alice.id, bob.id], bob.id]);
+  expect((await set(alice.api, alice.id, { language: "ar" })).data).toHaveLength(1);
+  expect((await set(alice.api, bob.id, { language: "ar" })).data).toEqual([]);
+  expect((await set(alice.api, alice.id, { language: "fr" })).error?.code).toBe("23514");
+  expect((await set(alice.api, alice.id, { language: "en", role: "admin" })).error?.code).toBe("42501");
+  expect(await read()).toEqual([{ language: "ar" }, { language: null }]);
 });

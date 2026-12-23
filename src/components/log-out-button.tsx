@@ -2,6 +2,7 @@
 
 import { useFormStatus } from "react-dom";
 import { logOut } from "@/app/(auth)/actions";
+import { useT } from "@/components/language";
 import { Button } from "./button";
 
 export function LogOutButton({ variant }: { variant?: "outline" }) {
@@ -13,8 +14,9 @@ export function LogOutButton({ variant }: { variant?: "outline" }) {
 }
 
 function LogOutSubmit({ variant }: { variant?: "outline" }) {
+  const t = useT();
   const { pending } = useFormStatus();
-  const label = pending ? "Logging out..." : "Log out";
+  const label = pending ? t("Logging out...") : t("Log out");
   if (variant)
     return (
       <Button type="submit" variant={variant} disabled={pending}>

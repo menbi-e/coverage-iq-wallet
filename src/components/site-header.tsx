@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { LanguageSwitch } from "./language-switch";
 
 export function SiteHeader({ home = "/", children }: { home?: string; children?: ReactNode }) {
   return (
@@ -8,7 +9,7 @@ export function SiteHeader({ home = "/", children }: { home?: string; children?:
         <Link href={home} className="flex min-h-11 items-center font-heading text-lg font-semibold tracking-tight">
           Coverage IQ Wallet
         </Link>
-        {children}
+        {children ?? <LanguageSwitch />}
       </div>
     </header>
   );

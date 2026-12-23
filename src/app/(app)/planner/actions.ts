@@ -3,20 +3,23 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireClient } from "@/lib/auth";
-import type { FormState } from "@/lib/form";
+import { collectErrors, type FormState } from "@/lib/form";
+import type { Phrase } from "@/lib/i18n";
+import { getT } from "@/lib/i18n/server";
 import { isTooMany, TOO_MANY } from "@/lib/limits";
 import { checkPlanTexts, MAX_PLAN_STORIES, type PlanStory } from "@/lib/planner";
-import { storyProblem } from "@/lib/stories";
+import { clientProblem } from "@/lib/stories";
 import { createServiceClient } from "@/lib/supabase/service";
 import { isUuid } from "@/lib/uuid";
 
-const BROKEN = { error: "Something went wrong and nothing was requested. Please reload the page and try again." };
+const BROKEN: Phrase = "Something went wrong and nothing was requested. Please reload the page and try again.";
 
 /** The amount the client saw is only used to stop when it no longer matches. */
 export type SentPlan = { budgetFils: number; stories: (PlanStory & { chargeFils: number })[] };
 
 /** Requests every story of a plan in one database step: all of them, or none. */
 export async function requestPlan(_: FormState, plan: SentPlan): Promise<FormState> {
+  const t = await getT();
   const { profile } = await requireClient();
   // Anyone can send anything here, whatever the type says.
   const isAmount = (value: unknown) => Number.isSafeInteger(value) && Number(value) >= 0;
@@ -34,13 +37,13 @@ export async function requestPlan(_: FormState, plan: SentPlan): Promise<FormSta
         isAmount(story.chargeFils),
     )
   )
-    return BROKEN;
+    return { error: t(BROKEN) };
   const fieldErrors = checkPlanTexts(stories);
-  if (Object.keys(fieldErrors).length) return { fieldErrors };
+  if (Object.keys(fieldErrors).length) return { fieldErrors: collectErrors(fieldErrors, t) ?? undefined };
 
   const db = createServiceClient();
-  if (!db) return { error: "Story requests are not switched on yet. Please contact your agency." };
-  if (await isTooMany("story", profile.id)) return { error: TOO_MANY };
+  if (!db) return { error: t("Story requests are not switched on yet. Please contact your agency.") };
+  if (await isTooMany("story", profile.id)) return { error: t(TOO_MANY) };
 
   const { data: count, error } = await db.rpc("request_plan", {
     p_user_id: profile.id,
@@ -55,6 +58,6 @@ export async function requestPlan(_: FormState, plan: SentPlan): Promise<FormSta
   });
   // Also after an error, so the page shows the newest prices.
   revalidatePath("/", "layout");
-  if (error) return { error: `${storyProblem(error.message)} No story was requested.` };
+  if (error) return { error: `${t(clientProblem(error.message))} ${t("No story was requested.")}` };
   redirect(`/stories?requested=${count}`);
 }

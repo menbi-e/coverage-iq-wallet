@@ -1,4 +1,4 @@
-import { formatAed } from "./money";
+import type { Phrase, T } from "./i18n";
 import { TRANSACTION_TYPES, type Transaction } from "./transactions";
 import type { TransactionType } from "./supabase/types";
 
@@ -12,11 +12,6 @@ export type StatementData = {
 /** The month in Dubai, like "2026-12". */
 export const dubaiMonth = (time: string | number) =>
   new Date(new Date(time).getTime() + 4 * 3_600_000).toISOString().slice(0, 7);
-
-export const monthName = (month: string) =>
-  new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(
-    new Date(`${month}-01T00:00:00Z`),
-  );
 
 /** Every month from the first one to the last one, newest first. */
 export function monthsBetween(first: string, last: string): string[] {
@@ -44,14 +39,14 @@ export function makeStatement({ opening: before, lines, discounts_fils }: Statem
       .reduce((total, line) => total + TRANSACTION_TYPES[line.type].sign * line[part], 0);
 
   // Every type that changes the total is in here exactly once.
-  const always: [string, number][] = [
+  const always: [Phrase, number][] = [
     ["Top-ups", sum(["topup"], "paid_fils")],
     ["Bonus", sum(["topup"], "bonus_fils")],
     ["Charges for live stories", sum(["deduct"])],
     ["Refunds of live stories", sum(["refund"])],
     ["Expired credit", sum(["expire"])],
   ];
-  const sometimes: [string, number][] = [
+  const sometimes: [Phrase, number][] = [
     ["Invite rewards", sum(["referral_add"])],
     ["Invite rewards removed", sum(["referral_remove"])],
     ["Added by the agency", sum(["adjust_add"])],
@@ -74,8 +69,9 @@ export function makeStatement({ opening: before, lines, discounts_fils }: Statem
       label,
       description: line.description,
       reason: line.reason,
-      amount: signedAed(sign * line.amount_fils, line.amount_fils),
-      total: formatAed(total),
+      change: sign * line.amount_fils,
+      size: line.amount_fils,
+      total,
     };
   });
   if (closing !== total) throw new Error("Statement doesn't add up");
@@ -85,17 +81,14 @@ export function makeStatement({ opening: before, lines, discounts_fils }: Statem
 
 export type Statement = ReturnType<typeof makeStatement>;
 
-/** "+ 100 AED", "- 100 AED", or just the size when the total doesn't change. */
-export function signedAed(change: number, size = Math.abs(change)): string {
-  return `${change > 0 ? "+ " : change < 0 ? "- " : ""}${formatAed(size)}`;
-}
-
 /** What the numbers don't say by themselves. Also shown on the page. */
-export function notes(statement: Statement): string[] {
+export function notes(statement: Statement, t: T): string[] {
   return [
     statement.discounts > 0
-      ? `Discounts you got this month: ${formatAed(statement.discounts)}. They are already taken off the charges.`
-      : "No discounts this month.",
-    "The balance includes credit on hold. Putting credit on hold doesn't change it.",
+      ? t("Discounts you got this month: {amount}. They are already taken off the charges.", {
+          amount: t.aed(statement.discounts),
+        })
+      : t("No discounts this month."),
+    t("The balance includes credit on hold. Putting credit on hold doesn't change it."),
   ];
 }

@@ -7,6 +7,7 @@ import { promoStatus, type Promo } from "@/lib/promos";
 import { canUseFreeFeature, readyFeatures, rewardProgress, tierPerks, type Reward } from "@/lib/rewards";
 import { betterDiscount, discountLabel, type Story } from "@/lib/stories";
 import { aed } from "../rules";
+import { EN } from "@/lib/i18n";
 
 const reward = (tier: Reward["tier"], from: number, spent: number, extra: Partial<Reward> = {}): Reward => ({
   tier, from_fils: aed(from), progress_fils: aed(spent), is_reached: spent >= from, given: 1, used: 0,
@@ -28,16 +29,16 @@ test("free features fit the right type and price only", () => {
   expect(canUseFreeFeature(all(10_000), { tier: "business", price_fils: aed(1_000) })).toBe(false);
   expect(canUseFreeFeature(all(9_999), digital(100))).toBe(false);
   expect(canUseFreeFeature(all(10_000), undefined)).toBe(false);
-  expect(readyFeatures(all(75_000)).map(({ name }) => name)).toEqual(["2 free digital features", "1 free business feature"]);
-  expect(readyFeatures(all(0))).toEqual([]);
-  expect(tierPerks(all(0)[2])).toEqual(["1 free business feature, worth up to 4,500 AED", "Priority pitching"]);
+  expect(readyFeatures(all(75_000), EN).map(({ name }) => name)).toEqual(["2 free digital features", "1 free business feature"]);
+  expect(readyFeatures(all(0), EN)).toEqual([]);
+  expect(tierPerks(all(0)[2], EN)).toEqual(["1 free business feature, worth up to 4,500 AED", "Priority pitching"]);
 });
 
 test("the better discount wins, a tie keeps the code", () => {
   expect(betterDiscount(500, 1_000)).toEqual({ bps: 1_000, usesPromo: true });
   expect(betterDiscount(500, 500)).toEqual({ bps: 500, usesPromo: false });
   expect(betterDiscount(0, 0)).toEqual({ bps: 0, usesPromo: false });
-  expect(discountLabel({ discount_bps: 850, discount_reason: "promo", promo_code: "EID10" })).toBe("Discount (8.5%, code EID10)");
+  expect(discountLabel({ discount_bps: 850, discount_reason: "promo", promo_code: "EID10" }, EN)).toBe("Discount (8.5%, code EID10)");
 });
 
 test("times are read as Dubai time", () => {
@@ -47,7 +48,7 @@ test("times are read as Dubai time", () => {
 });
 
 test("the countdown", () => {
-  expect([0, 59, 3_661, 86_400, 200_000].map(timeLeft)).toEqual(["00:00:00", "00:00:59", "01:01:01", "1 day 00:00:00", "2 days 07:33:20"]);
+  expect([0, 59, 3_661, 86_400, 200_000].map((seconds) => timeLeft(seconds, EN))).toEqual(["00:00:00", "00:00:59", "01:01:01", "1 day 00:00:00", "2 days 07:33:20"]);
 });
 
 test("a code's status in the admin list", () => {
@@ -73,7 +74,7 @@ const story = {
 const email = (extra: object) => ({ id: 1, to_email: "a@b.c", to_name: "A", type: "story", kind: "live", amount_fils: aed(4_500), reason: null, story, ...extra }) as QueuedEmail;
 
 test("the live email names the outlet and the exact amount, and is safe to show", () => {
-  const { subject, html, text } = renderEmail(email({}), "https://app.test");
+  const { subject, html, text } = renderEmail(email({}), "https://app.test", EN);
   expect(subject).toBe("Your story is live in Arabian Business, 4,500 AED deducted");
   expect(html).not.toContain("<b>Big");
   expect(html).toContain("&#60;b&#62;Big&#60;/b&#62; &#38; new");
@@ -84,9 +85,9 @@ test("the live email names the outlet and the exact amount, and is safe to show"
 
 test("free features and refunds in emails", () => {
   const free = email({ amount_fils: null, story: { ...story, charge_fils: 0, discount_fils: 0, free_feature_tier: "silver" } });
-  expect(emailContent(free, "")).toMatchObject({ subject: "Your story is live in Arabian Business, free feature", text: expect.stringContaining("nothing was charged") });
-  const refund = emailContent(email({ kind: "story_refunded", reason: "Wrong photo" }), "https://app.test");
+  expect(emailContent(free, "", EN)).toMatchObject({ subject: "Your story is live in Arabian Business, free feature", text: expect.stringContaining("nothing was charged") });
+  const refund = emailContent(email({ kind: "story_refunded", reason: "Wrong photo" }), "https://app.test", EN);
   expect(refund.rows).toContainEqual(["Reason", "Wrong photo"]);
   expect(refund.footer).toContain("always sent");
-  expect(renderEmail(email({ kind: "requested", story: { ...story, title: "a\nBcc: x" } }), "").subject).not.toContain("\n");
+  expect(renderEmail(email({ kind: "requested", story: { ...story, title: "a\nBcc: x" } }), "", EN).subject).not.toContain("\n");
 });

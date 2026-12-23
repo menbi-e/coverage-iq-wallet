@@ -1,3 +1,4 @@
+import type { T } from "./i18n";
 import type { Database } from "./supabase/types";
 
 /** 1 AED = 100 fils. Money is always whole fils, never decimals. */
@@ -73,25 +74,27 @@ export function topupAmountProblem(
   creditFils: number | null,
   rules: MoneyRules,
   isFirst: boolean,
+  t: T,
 ): string | null {
-  if (creditFils === null) return "Please enter a whole amount in AED, like 15,000.";
+  if (creditFils === null) return t("Please enter a whole amount in AED, like 15,000.");
   const min = isFirst ? rules.first_topup_min_fils : rules.topup_min_fils;
   if (creditFils < min)
     return isFirst
-      ? `Your first top-up must be at least ${formatAed(min)}.`
-      : `Please top up at least ${formatAed(min)}.`;
+      ? t("Your first top-up must be at least {amount}.", { amount: t.aed(min) })
+      : t("Please top up at least {amount}.", { amount: t.aed(min) });
   if (creditFils > rules.topup_max_fils)
-    return `The most you can top up at once is ${formatAed(rules.topup_max_fils)}.`;
+    return t("The most you can top up at once is {amount}.", { amount: t.aed(rules.topup_max_fils) });
   return null;
 }
 
 /** "2 press releases and 2 bios", or null when nothing is included. */
-export function includedText(pressReleases: number, bios: number): string | null {
+export function includedText(pressReleases: number, bios: number, t: T): string | null {
   const parts = [
-    pressReleases && `${pressReleases} press ${pressReleases === 1 ? "release" : "releases"}`,
-    bios && `${bios} ${bios === 1 ? "bio" : "bios"}`,
-  ].filter(Boolean);
-  return parts.length ? parts.join(" and ") : null;
+    pressReleases && t.n("press_releases", pressReleases),
+    bios && t.n("bios", bios),
+  ].filter((part): part is string => Boolean(part));
+  if (parts.length === 2) return t("{first} and {second}", { first: parts[0], second: parts[1] });
+  return parts[0] ?? null;
 }
 
 export function receiptName(receiptNumber: number): string {

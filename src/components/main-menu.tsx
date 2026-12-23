@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { useT } from "@/components/language";
+import { LanguageSwitch } from "./language-switch";
 import { LogOutButton } from "./log-out-button";
 
 /**
@@ -16,6 +18,7 @@ export function MainMenu({
   links: { href: string; label: string }[];
   unread: number | null;
 }) {
+  const t = useT();
   const pathname = usePathname();
   // Remembers where it was opened, so it closes by itself on the next page.
   const [openedOn, setOpenedOn] = useState<string | null>(null);
@@ -72,17 +75,21 @@ export function MainMenu({
         onClick={() => setOpenedOn(isOpen ? null : pathname)}
         className="flex min-h-11 items-center border border-ink px-4 font-semibold xl:hidden"
       >
-        {isOpen ? "Close" : "Menu"}
-        {!isOpen && count > 0 && <span className="ml-2 text-accent">{count} new</span>}
+        {isOpen ? t("Close") : t("Menu")}
+        {!isOpen && count > 0 && <span className="ms-2 text-accent">{t.n("new_count", count)}</span>}
       </button>
       <nav
         id="main-menu"
-        aria-label="Main"
-        className={`${isOpen ? "flex" : "hidden"} w-full flex-col pt-3 xl:flex xl:w-auto xl:flex-row xl:items-center xl:gap-5 xl:pt-0`}
+        aria-label={t("Main")}
+        className={`${isOpen ? "flex" : "hidden"} w-full flex-col pt-3 xl:flex xl:w-auto xl:flex-row xl:items-center xl:pt-0 ${
+          // Clients also have the language switch, and all of it fits on one line.
+          hasNotifications ? "xl:gap-4" : "xl:gap-5"
+        }`}
       >
         {links.map(({ href, label }) => item(href, label))}
-        {hasNotifications && item("/notifications", "Notifications", count > 0 ? ` (${count})` : "")}
-        {item("/account", "Account")}
+        {hasNotifications && item("/notifications", t("Notifications"), count > 0 ? ` (${count})` : "")}
+        {item("/account", t("Account"))}
+        {hasNotifications && <LanguageSwitch />}
         <LogOutButton />
       </nav>
     </>

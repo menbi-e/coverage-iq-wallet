@@ -4,16 +4,16 @@ import { startTransition, useActionState, useState } from "react";
 import { AmountRow } from "@/components/amount-row";
 import { Button } from "@/components/button";
 import { Notice } from "@/components/form";
+import { useT } from "@/components/language";
 import {
   FILS_PER_AED,
-  formatAed,
-  formatPercent,
   includedText,
   parseWholeAed,
   quoteTopup,
   topupAmountProblem,
   type MoneyRules,
 } from "@/lib/money";
+import { westernDigits } from "@/lib/i18n";
 import { startTopup } from "./actions";
 
 const CARD =
@@ -28,18 +28,19 @@ export function TopupForm({
   readyFils: number;
   isFirst: boolean;
 }) {
+  const t = useT();
   const [state, formAction, pending] = useActionState(startTopup, {});
   const packages = rules.package_amounts_fils.filter(
-    (fils) => !topupAmountProblem(fils, rules, isFirst),
+    (fils) => !topupAmountProblem(fils, rules, isFirst, t),
   );
   const [choice, setChoice] = useState(packages.length ? String(packages[0]) : "custom");
   const [customText, setCustomText] = useState("");
 
   const isCustom = choice === "custom";
   const amount = isCustom ? parseWholeAed(customText) : Number(choice);
-  const problem = topupAmountProblem(amount, rules, isFirst);
+  const problem = topupAmountProblem(amount, rules, isFirst, t);
   const quote = amount !== null && !problem ? quoteTopup(amount, rules) : null;
-  const included = quote && includedText(quote.pressReleases, quote.bios);
+  const included = quote && includedText(quote.pressReleases, quote.bios, t);
   const minimum = isFirst ? rules.first_topup_min_fils : rules.topup_min_fils;
 
   return (
@@ -55,7 +56,7 @@ export function TopupForm({
       className="grid gap-10 lg:grid-cols-2 lg:items-start lg:gap-16"
     >
       <fieldset className="min-w-0">
-        <legend className="font-heading text-2xl font-semibold tracking-tight">Choose an amount</legend>
+        <legend className="font-heading text-2xl font-semibold tracking-tight">{t("Choose an amount")}</legend>
         <div className="mt-6 flex flex-col gap-3">
           {packages.map((fils) => {
             const { bonusFils } = quoteTopup(fils, rules);
@@ -68,9 +69,9 @@ export function TopupForm({
                   checked={choice === String(fils)}
                   onChange={() => setChoice(String(fils))}
                 />
-                <span className="font-heading text-2xl font-semibold">{formatAed(fils)}</span>
+                <span className="font-heading text-2xl font-semibold">{t.aed(fils)}</span>
                 {bonusFils > 0 && (
-                  <span className="text-accent">+ {formatAed(bonusFils)} bonus</span>
+                  <span className="text-accent">{t("{amount} bonus", { amount: t.signedAed(bonusFils) })}</span>
                 )}
               </label>
             );
@@ -83,15 +84,15 @@ export function TopupForm({
               checked={isCustom}
               onChange={() => setChoice("custom")}
             />
-            <span className="font-heading text-2xl font-semibold">Another amount</span>
+            <span className="font-heading text-2xl font-semibold">{t("Another amount")}</span>
             <span className="text-muted">
-              From {formatAed(minimum)} to {formatAed(rules.topup_max_fils)}
+              {t("From {min} to {max}", { min: t.aed(minimum), max: t.aed(rules.topup_max_fils) })}
             </span>
           </label>
           {isCustom && (
             <div className="mt-2 flex flex-col gap-2">
               <label htmlFor="custom" className="font-semibold">
-                Amount in AED
+                {t("Amount in AED")}
               </label>
               <input
                 id="custom"
@@ -99,7 +100,7 @@ export function TopupForm({
                 autoComplete="off"
                 maxLength={12}
                 value={customText}
-                onChange={(event) => setCustomText(event.target.value)}
+                onChange={(event) => setCustomText(westernDigits(event.target.value))}
                 aria-invalid={customText && problem ? true : undefined}
                 aria-describedby="custom-help"
                 className="min-h-12 w-full rounded-none border border-ink/50 bg-white px-4 text-base"
@@ -110,34 +111,39 @@ export function TopupForm({
                 className={customText && problem ? "text-sm font-semibold text-danger" : "text-sm text-muted"}
               >
                 {(customText && problem) ||
-                  `Bonus: ${formatPercent(rules.bonus_1_bps)} from ${formatAed(rules.bonus_1_from_fils)}, ${formatPercent(rules.bonus_2_bps)} from ${formatAed(rules.bonus_2_from_fils)}.`}
+                  t("Bonus: {percent1} from {amount1}, {percent2} from {amount2}.", {
+                    percent1: t.percent(rules.bonus_1_bps),
+                    amount1: t.aed(rules.bonus_1_from_fils),
+                    percent2: t.percent(rules.bonus_2_bps),
+                    amount2: t.aed(rules.bonus_2_from_fils),
+                  })}
               </p>
             </div>
           )}
         </div>
       </fieldset>
 
-      <section aria-label="Summary" className="border border-line bg-white p-6 sm:p-8">
-        <h2 className="text-2xl">Before you pay</h2>
+      <section aria-label={t("Summary")} className="border border-line bg-white p-6 sm:p-8">
+        <h2 className="text-2xl">{t("Before you pay")}</h2>
         {quote ? (
           <>
             <dl className="mt-6">
-              <AmountRow label="Credit" value={formatAed(quote.creditFils)} />
-              <AmountRow label="Bonus" value={quote.bonusFils ? `+ ${formatAed(quote.bonusFils)}` : "None"} />
-              <AmountRow label={`VAT (${formatPercent(rules.vat_bps)} of credit)`} value={formatAed(quote.vatFils)} />
-              <AmountRow strong label="Total to pay" value={formatAed(quote.totalFils)} />
+              <AmountRow label={t("Credit")} value={t.aed(quote.creditFils)} />
+              <AmountRow label={t("Bonus")} value={quote.bonusFils ? t.signedAed(quote.bonusFils) : t("None")} />
+              <AmountRow label={t("VAT ({percent} of credit)", { percent: t.percent(rules.vat_bps) })} value={t.aed(quote.vatFils)} />
+              <AmountRow strong label={t("Total to pay")} value={t.aed(quote.totalFils)} />
               <AmountRow
-                label="Ready to spend after"
-                value={formatAed(readyFils + quote.creditFils + quote.bonusFils)}
+                label={t("Ready to spend after")}
+                value={t.aed(readyFils + quote.creditFils + quote.bonusFils)}
               />
             </dl>
-            {included && <p className="mt-6">Included: {included}.</p>}
+            {included && <p className="mt-6">{t("Included: {items}.", { items: included })}</p>}
             <p className="mt-2 text-sm text-muted">
-              Your credit is valid for {rules.credit_valid_months} months.
+              {t.n("valid_months", rules.credit_valid_months)}
             </p>
           </>
         ) : (
-          <p className="mt-6 text-muted">Enter an amount to see what you pay and what you get.</p>
+          <p className="mt-6 text-muted">{t("Enter an amount to see what you pay and what you get.")}</p>
         )}
         <input type="hidden" name="amount" value={amount === null ? "" : amount / FILS_PER_AED} />
         <input type="hidden" name="expected_bonus" value={quote?.bonusFils ?? ""} />
@@ -145,10 +151,10 @@ export function TopupForm({
         <div className="mt-8 flex flex-col gap-4">
           {state.error && <Notice tone="error">{state.error}</Notice>}
           <Button type="submit" disabled={pending} className="w-full">
-            {pending ? "Opening the payment page..." : quote ? `Pay ${formatAed(quote.totalFils)}` : "Pay"}
+            {pending ? t("Opening the payment page...") : quote ? t("Pay {amount}", { amount: t.aed(quote.totalFils) }) : t("Pay")}
           </Button>
           <p className="text-sm text-muted">
-            You pay on a secure Stripe page. This is test mode: no real money is taken.
+            {t("You pay on a secure Stripe page. This is test mode: no real money is taken.")}
           </p>
         </div>
       </section>
