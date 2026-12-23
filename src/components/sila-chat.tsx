@@ -153,7 +153,7 @@ export function SilaChat() {
         className="fixed inset-x-0 top-(--view-top,0px) bottom-auto m-0 h-(--view-height,100dvh) max-h-none w-full max-w-none bg-paper text-ink backdrop:bg-ink/40 sm:inset-auto sm:end-5 sm:bottom-5 sm:h-[min(44rem,calc(100dvh-2.5rem))] sm:w-104 sm:border sm:border-ink print:hidden"
       >
         <div className="flex h-full flex-col">
-          <header className="flex items-center gap-3 border-b border-line px-5 py-3">
+          <div className="flex items-center gap-3 border-b border-line px-5 py-3">
             <SilaCharacter className="size-14" isSpeaking={isSpeaking} />
             <h2 id="sila-title" ref={heading} tabIndex={-1} className="min-w-0 flex-1 text-lg">
               {t("Sila, your guide")}
@@ -161,7 +161,7 @@ export function SilaChat() {
             <button type="button" onClick={close} className={PLAIN}>
               {t("Close")}
             </button>
-          </header>
+          </div>
 
           <div role="log" aria-label={t("Your chat with Sila")} tabIndex={0} className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain p-5 outline-offset-[-3px]">
             <p>{greeting}</p>
