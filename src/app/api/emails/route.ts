@@ -1,4 +1,5 @@
 import { runBackgroundWork } from "@/lib/email/send";
+import { isTooMany } from "@/lib/limits";
 
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
@@ -9,6 +10,7 @@ export const dynamic = "force-dynamic";
  * and says nothing about it, so it doesn't matter who calls it.
  */
 export async function GET() {
+  if (await isTooMany("emails", "everyone")) return new Response("Too many tries", { status: 429 });
   await runBackgroundWork();
   return new Response("OK", { headers: { "Cache-Control": "no-store" } });
 }

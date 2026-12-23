@@ -198,7 +198,7 @@ export async function logPlacement(_: FormState, formData: FormData): Promise<Fo
       };
     return {
       review: {
-        title: "Check the placement",
+        title: "Check the story",
         lines: [
           ["Client", company.data.name],
           ["Publication", publication.name],

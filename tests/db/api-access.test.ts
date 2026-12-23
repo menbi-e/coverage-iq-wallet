@@ -163,6 +163,7 @@ test("no logged-in user can call a function that changes a balance", async () =>
     ["save_nudge", {
       p_admin_id: admin.id, p_kind: "low_balance", p_version: 1, p_is_on: true, p_title: "x", p_body: "x", p_reason: "x",
     }],
+    ["count_try", { p_key: "x", p_max: 1, p_seconds: 1 }],
     ["run_nudges", {}],
     ["emails_due", {}],
     ["claim_email", {}],
@@ -277,6 +278,7 @@ test("clients can't make codes, change tiers or see other clients' rewards", asy
       api.from("stories").update({ free_feature_tier: "silver", charge_fils: 0 }).eq("id", aliceStory),
       api.from("emails").select("*"),
       api.from("job_state").select("*"),
+      api.from("request_counts").select("*"),
       api.from("profiles").update({ role: "admin" }).eq("id", alice.id),
     );
 

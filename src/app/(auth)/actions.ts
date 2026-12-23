@@ -13,6 +13,7 @@ import {
   readText,
   type FormState,
 } from "@/lib/form";
+import { isTooMany, TOO_MANY, visitorAddress } from "@/lib/limits";
 import { createClient } from "@/lib/supabase/server";
 
 /** Where email links come back to. Supabase only accepts addresses you allow. */
@@ -39,6 +40,8 @@ export async function signUp(_: FormState, formData: FormData): Promise<FormStat
 
   const supabase = await createClient();
   if (!supabase) return { error: NOT_CONNECTED, values };
+
+  if (await isTooMany("signup", await visitorAddress())) return { error: TOO_MANY, values };
 
   const { data, error } = await supabase.auth.signUp({
     email: values.email,
@@ -67,6 +70,13 @@ export async function logIn(_: FormState, formData: FormData): Promise<FormState
   const supabase = await createClient();
   if (!supabase) return { error: NOT_CONNECTED, values };
 
+  const address = await visitorAddress();
+  if (
+    (await isTooMany("login", `${address} ${values.email}`)) ||
+    (await isTooMany("login_address", address))
+  )
+    return { error: TOO_MANY, values };
+
   const { error } = await supabase.auth.signInWithPassword({
     email: values.email,
     password,
@@ -84,6 +94,12 @@ export async function sendResetLink(_: FormState, formData: FormData): Promise<F
 
   const supabase = await createClient();
   if (!supabase) return { error: NOT_CONNECTED, values };
+
+  if (
+    (await isTooMany("reset_address", await visitorAddress())) ||
+    (await isTooMany("reset_email", values.email))
+  )
+    return { error: TOO_MANY, values };
 
   const { error } = await supabase.auth.resetPasswordForEmail(values.email, {
     redirectTo: await confirmUrl("/set-password"),

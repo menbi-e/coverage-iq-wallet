@@ -120,7 +120,7 @@ async function DraftActions({ story, supabase }: { story: Story; supabase: Supab
 
 async function AfterNotPublished({ story, supabase }: { story: Story; supabase: Supabase }) {
   if (story.next_choice === "another_outlet")
-    return <Notice tone="info">You chose another outlet for this story.</Notice>;
+    return <Notice tone="info">You chose another publication for this story.</Notice>;
   if (story.next_choice === "keep_credit")
     return (
       <Notice tone="info">
@@ -180,9 +180,9 @@ async function AfterNotPublished({ story, supabase }: { story: Story; supabase: 
     <section>
       <h2 className="text-2xl">Choose what to do next</h2>
       <div className="mt-6 grid gap-px border border-line bg-line md:grid-cols-3">
-        <Choice title="Pick another outlet" text="Send the same story somewhere else.">
+        <Choice title="Pick another publication" text="Send the same story somewhere else.">
           <ButtonLink href={`/stories/new?from=${story.id}`} className="w-full">
-            Pick another outlet
+            Pick another publication
           </ButtonLink>
         </Choice>
         <Choice

@@ -62,7 +62,7 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/a
         </p>
         <p className="text-sm text-muted">Joined {formatDate(client.created_at)}</p>
         <div className="mt-6 flex flex-col gap-4 sm:flex-row">
-          <ButtonLink href={`/admin/stories/new?client=${id}`}>Log a placement</ButtonLink>
+          <ButtonLink href={`/admin/stories/new?client=${id}`}>Log a story</ButtonLink>
           <ButtonLink href={`/admin/clients/${id}/adjust`} variant="outline">
             Add or remove credit
           </ButtonLink>
@@ -142,7 +142,7 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/a
           </>
         ) : (
           <p className="mt-6 border border-line p-6">
-            No stories yet. Requests and placements you log appear here.
+            No stories yet. Requests and stories you log appear here.
           </p>
         )}
       </section>

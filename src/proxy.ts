@@ -14,14 +14,39 @@ const PRIVATE_PATHS = [
   "/account",
   "/admin",
 ];
-const LOGGED_OUT_PATHS = ["/login", "/signup"];
+const LOGGED_OUT_PATHS = ["/", "/login", "/signup"];
+
+/** Only our own scripts run, and no other site can put ours in a frame. */
+function contentPolicy(nonce: string) {
+  const isDev = process.env.NODE_ENV === "development";
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ""}`,
+    // React writes a few sizes, like the progress bar, as inline styles.
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data:",
+    "font-src 'self'",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'self' https://checkout.stripe.com",
+    "frame-ancestors 'none'",
+  ].join("; ");
+}
 
 /**
  * Keeps the login session fresh and redirects early. Every private page also
  * checks the user itself (src/lib/auth.ts); this is not the only guard.
  */
 export async function proxy(request: NextRequest) {
-  let response = NextResponse.next({ request });
+  const policy = contentPolicy(btoa(crypto.randomUUID()));
+  // Next.js reads the nonce from here and puts it on its own scripts.
+  request.headers.set("Content-Security-Policy", policy);
+  const proceed = () => {
+    const next = NextResponse.next({ request: { headers: request.headers } });
+    next.headers.set("Content-Security-Policy", policy);
+    return next;
+  };
+  let response = proceed();
   let loggedIn = false;
 
   if (supabaseConfig) {
@@ -35,7 +60,7 @@ export async function proxy(request: NextRequest) {
             for (const { name, value } of cookiesToSet) {
               request.cookies.set(name, value);
             }
-            response = NextResponse.next({ request });
+            response = proceed();
             for (const { name, value, options } of cookiesToSet) {
               response.cookies.set(name, value, options);
             }
@@ -69,5 +94,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/|api/|auth/confirm|.*\\.(?:ico|svg|png|jpg|txt|xml)$).*)"],
+  matcher: ["/((?!_next/|api/|auth/confirm|favicon.ico$).*)"],
 };

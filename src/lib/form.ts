@@ -47,8 +47,15 @@ export function checkLink(value: string, { httpsOnly = false } = {}): string | u
   const start = httpsOnly ? /^https:\/\/[^\s/]+\.[^\s]+$/i : /^https?:\/\/[^\s]+$/i;
   if (!start.test(value) || !URL.canParse(value))
     return "Please paste the full link, starting with https://";
+  // "https://known-site.com@bad-site.com" opens bad-site.com.
+  if (new URL(value).username || new URL(value).password)
+    return "This link hides where it really goes. Please paste the normal link.";
   if (value.length > 500) return "This link is too long. Please use a shorter one.";
 }
+
+/** Where a link really goes, like "drive.google.com". */
+export const linkHost = (href: string) =>
+  URL.canParse(href) ? new URL(href).hostname.replace(/^www\./, "") : "";
 
 /** Drops fields without a problem. Null when everything is fine. */
 export function collectErrors(

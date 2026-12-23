@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireClient } from "@/lib/auth";
 import { checkLink, collectErrors, readText, type FormState } from "@/lib/form";
+import { isTooMany, TOO_MANY } from "@/lib/limits";
 import { formatAed } from "@/lib/money";
 import { storyProblem, type PromoCheck } from "@/lib/stories";
 import { checkPromo } from "@/lib/story-options";
@@ -43,6 +44,8 @@ export async function requestStory(_: FormState, formData: FormData): Promise<Fo
   const db = createServiceClient();
   if (!db) return { error: NOT_READY };
 
+  if (await isTooMany("story", profile.id)) return { error: TOO_MANY };
+
   // The database works out the price, discount and hold itself. The amount the
   // person saw is only used to stop if it no longer matches.
   const { data: story, error } = await db.rpc("request_story", {
@@ -66,7 +69,9 @@ export async function requestStory(_: FormState, formData: FormData): Promise<Fo
 
 /** For the Apply button. Using a code happens only when the request is sent. */
 export async function applyPromo(code: string): Promise<PromoCheck> {
-  const { supabase } = await requireClient();
+  const { supabase, profile } = await requireClient();
+  if (await isTooMany("promo", profile.id))
+    return { code: String(code).slice(0, 40), bps: 0, problem: TOO_MANY };
   return checkPromo(supabase, String(code));
 }
 
@@ -78,6 +83,8 @@ async function runClientAction(action: ClientAction, formData: FormData): Promis
   if (!isUuid(storyId)) return { error: BROKEN };
   const db = createServiceClient();
   if (!db) return { error: NOT_READY };
+
+  if (await isTooMany("story_change", profile.id)) return { error: TOO_MANY };
 
   const who = { p_user_id: profile.id, p_story_id: storyId };
   const { error } =

@@ -34,6 +34,11 @@
     cursor: pointer;
   }
 
+  /* Only gets focus from "Skip to content" and after moving to a new step. */
+  [tabindex="-1"]:focus {
+    outline: none;
+  }
+
   :focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: 3px;

@@ -177,6 +177,7 @@ const PROBLEMS: Record<string, string> = {
   rules_changed_meanwhile: "Someone else just changed the rules. Please reload the page and try again.",
   invalid_rules: "These rules don't fit together. Please check the numbers.",
   free_feature_unavailable: "You have no free feature ready for this publication. Please untick it and try again.",
+  too_many_tries: "Too many tries. Please wait a few minutes and try again.",
   promo_not_found: "We don't know this code. Please check the spelling.",
   promo_not_started: "This code doesn't work yet. Please try again when the offer starts.",
   promo_ended: "This code has ended.",

@@ -1,6 +1,6 @@
 # Coverage IQ Wallet
 
-PR clients load AED credit, request media placements, and are charged only when a story is live. Project rules are in `CLAUDE.md`.
+PR clients load AED credit, request stories in the media, and are charged only when a story is live. Project rules are in `CLAUDE.md`.
 
 ## Run it on your computer
 
@@ -44,6 +44,17 @@ PR clients load AED credit, request media placements, and are charged only when 
 - Emails wait in the `emails` table and are sent through Gmail after a page or action has answered. A failed one is tried again up to 6 times. If the connection breaks at the last moment, the email may have arrived, so it isn't sent again.
 - Vercel also calls `/api/emails` once a day (`vercel.json`), at about 10:00 in Dubai, for reminders and retries on quiet days.
 - Without `SMTP_USER` and `SMTP_APP_PASSWORD` no emails are sent and everything else works. Emails that waited too long are dropped: 14 days for receipts and refunds, 3 days for the rest.
+
+## How the app is protected
+
+- Every page has a content policy (`src/proxy.ts`), so only our own scripts run. The other security headers are in `next.config.ts`.
+- Repeated requests are counted in the database (`src/lib/limits.ts`): logging in, signing up, password links, top-ups, story requests and downloads. Wrong promo codes are limited inside the database.
+- If the secret key or the count isn't available, people are let through. Supabase has its own limits on logging in.
+- Links must be normal web links. Pages show the real site name next to them.
+
+## Realistic texts for Noor Skin
+
+`supabase/clean-noor-skin-texts.sql` replaces test words in that company's stories. It isn't a migration. Run it by hand in the Supabase SQL Editor. It undoes everything if any amount, status or date would change.
 
 ## Make someone an admin
 

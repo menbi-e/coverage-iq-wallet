@@ -4,7 +4,7 @@ import { ButtonLink } from "@/components/button";
 import { requireAdmin } from "@/lib/auth";
 import { PlacementForm } from "./placement-form";
 
-export const metadata: Metadata = { title: "Log a placement" };
+export const metadata: Metadata = { title: "Log a story" };
 
 export default async function LogPlacementPage({ searchParams }: PageProps<"/admin/stories/new">) {
   const { supabase } = await requireAdmin();
@@ -21,7 +21,7 @@ export default async function LogPlacementPage({ searchParams }: PageProps<"/adm
   return (
     <div className="flex flex-col gap-10">
       <div>
-        <h1 className="text-4xl sm:text-5xl">Log a placement</h1>
+        <h1 className="text-4xl sm:text-5xl">Log a story</h1>
         <p className="mt-4 max-w-xl text-muted">
           For a story you arranged for a client yourself. It uses their credit, with the same rules as
           their own requests.

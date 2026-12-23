@@ -5,7 +5,9 @@ import {
   startTransition,
   useActionState,
   useContext,
+  useEffect,
   useId,
+  useRef,
   useState,
   type ComponentProps,
   type ReactNode,
@@ -13,7 +15,7 @@ import {
 import type { FormState } from "@/lib/form";
 import { AmountRow } from "./amount-row";
 import { Button } from "./button";
-import { Notice } from "./form";
+import { Notice, useFocusOnProblem } from "./form";
 import { INPUT } from "./input-style";
 
 const Errors = createContext<Record<string, string>>({});
@@ -37,9 +39,16 @@ export function ReviewForm({
   // The review the person went back from.
   const [left, setLeft] = useState<FormState | null>(null);
   const review = left === state ? undefined : state.review;
+  const form = useFocusOnProblem(state);
+  // The button that was pressed is gone in the next step, so move along.
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (review) heading.current?.focus();
+  }, [review]);
 
   return (
     <form
+      ref={form}
       noValidate
       // Not action={dispatch}: that empties the form after every step.
       onSubmit={(event) => {
@@ -65,7 +74,9 @@ export function ReviewForm({
       </div>
       {review && (
         <section aria-label="Check and confirm" className="border border-ink bg-white p-6 sm:p-8">
-          <h2 className="text-2xl">{review.title}</h2>
+          <h2 ref={heading} tabIndex={-1} className="text-2xl">
+            {review.title}
+          </h2>
           <dl className="mt-6">
             {review.lines.map(([label, value]) => (
               <AmountRow key={label} label={label} value={value} />

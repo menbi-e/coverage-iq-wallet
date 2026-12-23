@@ -761,6 +761,7 @@ export type Database = {
         };
         Returns: undefined;
       };
+      count_try: { Args: { p_key: string; p_max: number; p_seconds: number }; Returns: boolean };
       run_nudges: { Args: Record<never, never>; Returns: undefined };
       emails_due: { Args: Record<never, never>; Returns: boolean };
       claim_email: { Args: Record<never, never>; Returns: Json };

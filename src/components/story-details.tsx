@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { AmountRow } from "@/components/amount-row";
+import { linkHost } from "@/lib/form";
 import { formatAed } from "@/lib/money";
 import { REWARD_TIERS } from "@/lib/rewards";
 import { discountLabel, INCLUDED_ITEMS, type Story } from "@/lib/stories";
@@ -15,7 +16,7 @@ export function StoryDetails({ story }: { story: Story }) {
     <div className="grid gap-10 lg:grid-cols-2 lg:gap-16">
       <section>
         <h2 className="text-2xl">The story</h2>
-        <p className="mt-4 break-words whitespace-pre-line">{story.description}</p>
+        <p className="mt-4 wrap-anywhere whitespace-pre-line">{story.description}</p>
         {story.included_item && (
           <p className="mt-4 text-muted">Uses 1 included {INCLUDED_ITEMS[story.included_item].toLowerCase()}.</p>
         )}
@@ -60,6 +61,8 @@ export function StoryDetails({ story }: { story: Story }) {
 }
 
 export function OutsideLink({ href, children }: { href: string; children: ReactNode }) {
+  // The database only takes web links. This also covers anything older.
+  if (!/^https?:\/\//i.test(href)) return null;
   return (
     <a
       href={href}
@@ -67,7 +70,7 @@ export function OutsideLink({ href, children }: { href: string; children: ReactN
       rel="noopener noreferrer nofollow"
       className="mt-2 inline-flex min-h-11 items-center font-semibold break-all underline underline-offset-4 hover:text-accent"
     >
-      {children}
+      {children} ({linkHost(href)})<span className="sr-only">, opens in a new tab</span>
     </a>
   );
 }

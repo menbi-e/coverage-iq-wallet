@@ -7,8 +7,8 @@ const STEPS = [
     text: "Add credit in AED to your company's wallet.",
   },
   {
-    title: "Request a placement",
-    text: "Tell us where you want your story. We set the cost aside, but we don't charge it.",
+    title: "Request a story",
+    text: "Tell us where you want your story. The cost goes on hold in your wallet. It isn't charged yet.",
   },
   {
     title: "Pay when it's live",
@@ -20,14 +20,14 @@ export default function LandingPage() {
   return (
     <>
       <SiteHeader />
-      <main className="flex-1">
+      <main id="content" tabIndex={-1} className="flex-1">
         <section className="mx-auto max-w-6xl px-5 py-20 sm:px-8 sm:py-32">
           <h1 className="max-w-4xl text-[2.6rem] leading-[1.05] sm:text-7xl">
             Your credit stays yours until your story is live.
           </h1>
           <p className="mt-8 max-w-xl text-lg text-muted">
-            Coverage IQ Wallet is the simple way to request media placements and
-            pay only for the ones that are published.
+            Coverage IQ Wallet is the simple way to request stories in the media
+            and pay only for the ones that are published.
           </p>
           <div className="mt-10 flex flex-col gap-4 sm:flex-row">
             <ButtonLink href="/signup">Sign up</ButtonLink>

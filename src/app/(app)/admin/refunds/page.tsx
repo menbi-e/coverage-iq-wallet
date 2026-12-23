@@ -68,7 +68,7 @@ export default async function RefundsPage({ searchParams }: PageProps<"/admin/re
       <div>
         <h1 className="text-4xl sm:text-5xl">Refunds</h1>
         <p className="mt-4 max-w-xl text-muted">
-          Clients can ask for their money back when an outlet didn&apos;t publish. Only unused paid credit can
+          Clients can ask for their money back when a story isn&apos;t published. Only unused paid credit can
           be paid back, with its VAT.
         </p>
       </div>

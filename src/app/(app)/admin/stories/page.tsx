@@ -14,7 +14,7 @@ const PAGE_SIZE = 25;
 
 const ACTIONS = {
   new: { label: "New request. Start pitching.", since: "Requested" },
-  late: { label: "Taking longer than usual. Check with the outlet.", since: "Expected by" },
+  late: { label: "Taking longer than usual. Check with the publication.", since: "Expected by" },
   refund: { label: "The client asked for a refund. Answer them.", since: "Asked" },
 };
 
@@ -55,7 +55,7 @@ export default async function AdminStoriesPage({ searchParams }: PageProps<"/adm
     <div className="flex flex-col gap-14">
       <div className="flex flex-wrap items-end justify-between gap-6">
         <h1 className="text-4xl sm:text-5xl">Stories</h1>
-        <ButtonLink href="/admin/stories/new">Log a placement</ButtonLink>
+        <ButtonLink href="/admin/stories/new">Log a story</ButtonLink>
       </div>
 
       <section>

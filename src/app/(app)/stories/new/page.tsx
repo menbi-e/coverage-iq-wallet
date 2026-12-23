@@ -40,7 +40,7 @@ export default async function NewStoryPage({ searchParams }: PageProps<"/stories
   return (
     <div className="flex flex-col gap-10">
       <h1 className="text-4xl sm:text-5xl">
-        {draft ? "Finish your request" : source ? "Try another outlet" : "Request a story"}
+        {draft ? "Finish your request" : source ? "Try another publication" : "Request a story"}
       </h1>
       <StoryForm
         {...options}
