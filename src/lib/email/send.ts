@@ -1,4 +1,5 @@
 import "server-only";
+import { appUrl } from "../app-url";
 import { createServiceClient } from "../supabase/service";
 import { renderEmail, type QueuedEmail } from "./content";
 import { openMailer, type MailServer } from "./smtp";
@@ -13,12 +14,6 @@ export function mailSettings() {
   const password = process.env.SMTP_APP_PASSWORD?.replace(/\s/g, "");
   if (!user || !password) return null;
   return { user, password, name: process.env.EMAIL_FROM_NAME?.trim() || "Coverage IQ Wallet" };
-}
-
-/** Vercel sets this to the real address of the site. */
-function appUrl() {
-  const host = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
-  return host ? `https://${host}` : "http://localhost:3000";
 }
 
 /**

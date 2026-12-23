@@ -12,6 +12,11 @@ const SECURITY_HEADERS = {
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Reads its own files while it runs, so it can't be bundled.
+  serverExternalPackages: ["pdfkit"],
+  outputFileTracingIncludes: { "/transactions/statement/pdf": ["./src/assets/fonts/*.woff"] },
+  // Room for one screenshot. Vercel takes at most 4.5 MB per request.
+  experimental: { serverActions: { bodySizeLimit: 4_500_000 } },
   headers: async () => [
     {
       source: "/:path*",

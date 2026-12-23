@@ -5,6 +5,7 @@ import { TextLink } from "@/components/text-link";
 import { requireAdmin } from "@/lib/auth";
 import { formatDate } from "@/lib/dates";
 import { formatAed } from "@/lib/money";
+import { REWARD_TIERS } from "@/lib/rewards";
 
 export const metadata: Metadata = { title: "Clients" };
 
@@ -72,7 +73,10 @@ export default async function ClientsPage({ searchParams }: PageProps<"/admin/cl
                 <p className="min-w-0 break-words">
                   {client.full_name}
                   <span className="block text-muted">{client.email}</span>
-                  <span className="block text-sm text-muted">Joined {formatDate(client.created_at)}</span>
+                  <span className="block text-sm text-muted">
+                    Joined {formatDate(client.created_at)},{" "}
+                    {client.tier ? `${REWARD_TIERS[client.tier]} tier` : "no tier yet"}
+                  </span>
                 </p>
                 <div className="mt-2 md:mt-0 md:text-right">
                   <p className="font-heading text-lg font-semibold">

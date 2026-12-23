@@ -41,18 +41,20 @@ export function parseAed(text: string): number | null {
   return match && Number(match[1]) * FILS_PER_AED + Number((match[2] ?? "").padEnd(2, "0"));
 }
 
+/** The bonus percent of a top-up. */
+export const bonusBps = (creditFils: number, rules: MoneyRules) =>
+  creditFils >= rules.bonus_2_from_fils
+    ? rules.bonus_2_bps
+    : creditFils >= rules.bonus_1_from_fils
+      ? rules.bonus_1_bps
+      : 0;
+
 /**
  * What a top-up costs and gives, for showing before payment. The database works
  * it out again (start_topup) and refuses to go on if the total is different.
  */
 export function quoteTopup(creditFils: number, rules: MoneyRules) {
-  const bonusBps =
-    creditFils >= rules.bonus_2_from_fils
-      ? rules.bonus_2_bps
-      : creditFils >= rules.bonus_1_from_fils
-        ? rules.bonus_1_bps
-        : 0;
-  const bonusFils = Math.floor((creditFils * bonusBps) / 10_000);
+  const bonusFils = Math.floor((creditFils * bonusBps(creditFils, rules)) / 10_000);
   const vatFils = Math.floor((creditFils * rules.vat_bps + 5_000) / 10_000);
   const included = Math.floor(creditFils / rules.included_every_fils);
 

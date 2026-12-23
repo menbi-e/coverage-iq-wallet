@@ -3,9 +3,11 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Disclosure } from "@/components/disclosure";
 import { ActionForm, Notice } from "@/components/form";
+import { ImageField } from "@/components/image-field";
 import { ReviewForm, TextField } from "@/components/review-form";
 import { OutsideLink, StoryDetails } from "@/components/story-details";
 import { StatusTag } from "@/components/story-list";
+import { StoryResults } from "@/components/story-results";
 import { StorySteps } from "@/components/story-steps";
 import { TextLink } from "@/components/text-link";
 import { requireAdmin } from "@/lib/auth";
@@ -13,13 +15,13 @@ import { formatAed, plainAed } from "@/lib/money";
 import { REFUND_STATUS } from "@/lib/refunds";
 import type { Story } from "@/lib/stories";
 import { isUuid } from "@/lib/uuid";
-import { closeStory, moveForward, refundStory } from "../actions";
+import { closeStory, moveForward, refundStory, saveResults } from "../actions";
 
 export const metadata: Metadata = { title: "Story" };
 
 export default async function AdminStoryPage({ params, searchParams }: PageProps<"/admin/stories/[id]">) {
   const { supabase } = await requireAdmin();
-  const [{ id }, { saved }] = await Promise.all([params, searchParams]);
+  const [{ id }, { saved, results }] = await Promise.all([params, searchParams]);
   if (!isUuid(id)) notFound();
 
   const [{ data: story, error }, refund] = await Promise.all([
@@ -41,6 +43,7 @@ export default async function AdminStoryPage({ params, searchParams }: PageProps
   return (
     <div className="flex flex-col gap-12">
       {saved && <Notice tone="success">Saved. The client has been notified.</Notice>}
+      {results && <Notice tone="success">Results saved. The client sees them on their story page.</Notice>}
       <div>
         <TextLink href="/admin/stories">All stories</TextLink>
         <h1 className="mt-4 text-4xl break-words sm:text-5xl">{story.title}</h1>
@@ -51,7 +54,9 @@ export default async function AdminStoryPage({ params, searchParams }: PageProps
         <p className="mt-2 break-words text-muted">
           {[contact?.full_name, contact?.email].filter(Boolean).join(", ")}
         </p>
-        <TextLink href={`/admin/clients/${story.company_id}`}>{story.company.name}</TextLink>
+        <p>
+          <TextLink href={`/admin/clients/${story.company_id}`}>{story.company.name}</TextLink>
+        </p>
         {story.logged_by_agency && <p className="text-sm text-muted">Logged by the agency</p>}
         {story.live_url && <OutsideLink href={story.live_url}>Open the live story</OutsideLink>}
       </div>
@@ -70,6 +75,48 @@ export default async function AdminStoryPage({ params, searchParams }: PageProps
       {/* A new key per step clears the old form and its messages. */}
       <AdminActions key={story.status} story={story} />
       <StoryDetails story={story} />
+      <StoryResults story={story} />
+      {story.status === "live" && (
+        <section className="max-w-xl">
+          <Disclosure label={story.reach_estimate || story.screenshot_path ? "Change the results" : "Add results"}>
+            {/* A new key after each change loads the new values. */}
+            <ReviewForm
+              key={`${story.reach_estimate} ${story.reach_source} ${story.screenshot_path}`}
+              action={saveResults}
+              submitLabel="Save results"
+            >
+              <input type="hidden" name="story_id" value={story.id} />
+              <TextField
+                name="reach"
+                label="Estimated reach (optional)"
+                inputMode="numeric"
+                autoComplete="off"
+                maxLength={13}
+                defaultValue={story.reach_estimate?.toLocaleString("en-US")}
+                hint="How many people probably saw it, like 120,000. Clients see it marked as estimated."
+              />
+              <TextField
+                name="reach_source"
+                label="Where the number comes from"
+                maxLength={200}
+                defaultValue={story.reach_source ?? undefined}
+                hint="For example: Similarweb, November 2026."
+              />
+              <ImageField
+                name="screenshot"
+                label={story.screenshot_path ? "New screenshot (optional)" : "Screenshot (optional)"}
+                hint="PNG, JPG or WebP, up to 4 MB. Only this client and admins can open it."
+              />
+              {story.screenshot_path && (
+                <label className="flex min-h-11 cursor-pointer items-center gap-3 font-semibold">
+                  <input type="checkbox" name="remove_screenshot" value="1" className="size-5 accent-accent" />
+                  Remove the screenshot
+                </label>
+              )}
+            </ReviewForm>
+          </Disclosure>
+        </section>
+      )}
       {story.status === "live" && left > 0 && (
         <section className="max-w-xl">
           <Disclosure label="Refund this story">

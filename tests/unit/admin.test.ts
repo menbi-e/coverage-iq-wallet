@@ -11,6 +11,7 @@ const current = {
   silver_from_fils: aed(10_000), silver_free_digital_features: 1, gold_from_fils: aed(30_000), gold_free_digital_features: 1,
   platinum_from_fils: aed(75_000), platinum_free_business_features: 1, free_digital_max_fils: aed(2_600),
   free_business_max_fils: aed(4_500), tier_nudge_fils: aed(3_000), offer_ending_hours: 48,
+  referral_reward_fils: aed(500), referral_min_topup_fils: aed(10_000), referral_max_per_year: 5,
 } as MoneyRules;
 
 /** Fills in the form with the current rules, except for some fields. */
@@ -40,13 +41,23 @@ test("rules that don't fit together are refused next to the right field", () => 
     ["first_topup_min_fils", "600000"], ["credit_valid_months", "0"], ["credit_valid_months", "1.5"], ["low_balance_fils", "-1"],
     ["silver_from_fils", "0"], ["gold_from_fils", "10000"], ["platinum_from_fils", "30000"], ["silver_free_digital_features", "11"],
     ["free_digital_max_fils", "0"], ["tier_nudge_fils", "-1"], ["offer_ending_hours", "0"], ["offer_ending_hours", "337"],
+    ["referral_reward_fils", "5001"], ["referral_min_topup_fils", "0"], ["referral_min_topup_fils", "600000"], ["referral_max_per_year", "101"],
   ]) expect(Object.keys(submit({ [key]: value }).errors ?? {})).toContain(key);
 });
 
-test("the worst case is the largest bonus plus the largest discount, with a warning above 20%", () => {
-  expect(worstCaseBps(current)).toBe(2_000);
-  expect(worstCaseWarning(current)).toBeNull();
-  expect(worstCaseWarning({ ...current, bonus_2_bps: 1_001 })).toContain("20.01%");
+test("the worst case counts the bonus, both invite rewards and the largest discount", () => {
+  const noInvites = { ...current, referral_reward_fils: 0 };
+  expect(worstCaseBps(noInvites)).toBe(2_000);
+  expect(worstCaseWarning(noInvites)).toBeNull();
+  expect(worstCaseWarning({ ...noInvites, bonus_2_bps: 1_001 })).toContain("20.01%");
+  // 25,000 AED: 8% bonus, 1,000 AED of rewards is 4%, and 10% discount.
+  expect(worstCaseBps(current)).toBe(2_200);
+  // Nobody gets the inviter's part.
+  expect(worstCaseBps({ ...current, referral_max_per_year: 0 })).toBe(2_100);
+  // On a small first top-up without a bonus the rewards weigh most.
+  expect(worstCaseBps({ ...current, referral_reward_fils: aed(2_000) })).toBe(5_000);
+  // Larger first top-ups only: the small ones can't earn a reward.
+  expect(worstCaseBps({ ...current, referral_min_topup_fils: aed(50_000) })).toBe(2_200);
 });
 
 test("the preview shows examples before and after", () => {
@@ -59,7 +70,7 @@ test("the preview shows examples before and after", () => {
     ["Top up 25,000 AED: client gets", "27,000 AED → 27,500 AED"],
     ["Top up 50,000 AED: client pays", "52,500 AED"],
     ["Top up 50,000 AED: client gets", "55,000 AED → 56,000 AED"],
-    ["Worst case total discount", "20% → 22%"],
+    ["Worst case total discount", "22% → 24%"],
   ]);
   expect(warnings).toHaveLength(2);
 });
@@ -67,7 +78,7 @@ test("the preview shows examples before and after", () => {
 test("changing a tier warns that it counts for everyone", () => {
   const { lines, warnings } = previewRules(current, submit({ silver_from_fils: "12000" }).next);
   expect(lines[0]).toEqual(["Silver starts at", "10,000 AED → 12,000 AED"]);
-  expect(warnings).toEqual([expect.stringContaining("every client right away")]);
+  expect(warnings).toEqual([expect.stringContaining("worst case"), expect.stringContaining("every client right away")]);
 });
 
 test("audit values are shown in plain words", () => {

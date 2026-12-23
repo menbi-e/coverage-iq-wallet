@@ -15,6 +15,8 @@ export const TRANSACTION_TYPES: Record<TransactionType, { label: string; sign: 1
   adjust_remove: { label: "Removed by the agency", sign: -1 },
   cash_refund: { label: "Cash refund", sign: -1 },
   cash_refund_returned: { label: "Cash refund returned", sign: 1 },
+  referral_add: { label: "Invite reward", sign: 1 },
+  referral_remove: { label: "Invite reward removed", sign: -1 },
 };
 
 export const isTransactionType = (value: unknown): value is TransactionType =>

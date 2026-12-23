@@ -5,8 +5,7 @@ import { NudgeLink } from "@/components/nudge-link";
 import { TextLink } from "@/components/text-link";
 import { requireClient } from "@/lib/auth";
 import { formatDateTime } from "@/lib/dates";
-import { countUnread } from "@/lib/notifications";
-import { notificationText } from "@/lib/stories";
+import { countUnread, queryNotifications, showNotifications } from "@/lib/notifications";
 import { markAsRead } from "./actions";
 
 export const metadata: Metadata = { title: "Notifications" };
@@ -19,12 +18,7 @@ export default async function NotificationsPage({ searchParams }: PageProps<"/no
   const page = Math.min(Math.max(Math.trunc(Number(params.page)) || 1, 1), 100_000);
 
   const [{ data, count, error }, unread, nudges] = await Promise.all([
-    supabase
-      .from("notifications")
-      .select("*, story:stories(title, publication_name, free_feature_tier)", { count: "exact" })
-      .eq("company_id", profile.company.id)
-      .order("id", { ascending: false })
-      .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1),
+    queryNotifications(supabase, profile.company.id).range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1),
     countUnread(supabase),
     supabase.rpc("my_nudges"),
   ]);
@@ -32,16 +26,7 @@ export default async function NotificationsPage({ searchParams }: PageProps<"/no
   // PGRST103: a page after the last one.
   if (error && error.code !== "PGRST103")
     throw new Error(`Could not load notifications: ${error.message}`);
-  // Reminders have no text of their own: the amounts are always the ones of now.
-  // One that just stopped being true is left out.
-  const notifications = (data ?? []).flatMap((item) => {
-    if (item.kind !== "nudge") {
-      const outlet = item.story?.publication_name ?? "the publication";
-      return [{ ...item, ...notificationText(item.kind, outlet, item.amount_fils, item.story?.free_feature_tier != null) }];
-    }
-    const nudge = nudges.data.find(({ kind, key }) => kind === item.nudge_kind && key === item.nudge_key);
-    return nudge ? [{ ...item, title: nudge.title, text: nudge.body }] : [];
-  });
+  const notifications = showNotifications(data ?? [], nudges.data);
   const hasNext = page * PAGE_SIZE < (count ?? 0);
 
   return (

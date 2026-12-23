@@ -91,8 +91,8 @@ export async function expectHistoryAddsUp(person: Person) {
   let held = 0;
   for (const entry of await history(person)) {
     const amount = entry.amount_fils;
-    if (["topup", "release", "refund", "adjust_add", "cash_refund_returned"].includes(entry.type)) ready += amount;
-    if (["hold", "expire", "adjust_remove"].includes(entry.type)) ready -= amount;
+    if (["topup", "release", "refund", "adjust_add", "referral_add", "cash_refund_returned"].includes(entry.type)) ready += amount;
+    if (["hold", "expire", "adjust_remove", "referral_remove"].includes(entry.type)) ready -= amount;
     if (entry.type === "hold") held += amount;
     if (["release", "deduct", "cash_refund"].includes(entry.type)) held -= amount;
     expect([entry.ready_after_fils, entry.held_after_fils]).toEqual([ready, held]);

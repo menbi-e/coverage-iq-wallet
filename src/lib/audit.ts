@@ -20,6 +20,9 @@ export const AUDIT_ACTIONS: Record<AuditAction, string> = {
   promo_added: "Added a promo code",
   promo_changed: "Changed a promo code",
   nudge_changed: "Changed a reminder",
+  story_results: "Changed the results of a story",
+  referral_rewarded: "Invite reward added",
+  referral_removed: "Invite reward removed",
 };
 
 export const isAuditAction = (value: unknown): value is AuditAction =>
@@ -70,6 +73,11 @@ const LABELS: Record<string, string> = {
   is_offer: "Shown as an offer",
   free_feature_tier: "Free feature from",
   is_on: "Sent to clients",
+  referral_reward_fils: "Invite reward for each side",
+  referral_min_topup_fils: "Smallest first top-up for an invite reward",
+  referral_max_per_year: "Most invite rewards per client in a year",
+  reach_estimate: "Estimated reach",
+  reach_source: "Source of the reach",
   body: "Message",
 };
 
@@ -87,6 +95,9 @@ function show(key: string, value: Json | undefined): string | null {
   if (typeof value === "number" && key.endsWith("_bps")) return formatPercent(value);
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (typeof value === "string" && key.endsWith("_at")) return formatDateTime(value);
+  // The file name means nothing to anyone.
+  if (key === "screenshot") return `File ${String(value).split("/").at(-1)?.slice(0, 8)}`;
+  if (key === "reach_estimate" && typeof value === "number") return value.toLocaleString("en-US");
   if (Array.isArray(value)) return value.join(", ");
   if (key === "status" || key === "tier") return WORDS[String(value)] ?? String(value);
   return String(value);

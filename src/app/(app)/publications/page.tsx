@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Form from "next/form";
 import { Button, ButtonLink } from "@/components/button";
+import { CompareCheckbox, ComparePicker } from "@/components/compare-picker";
 import { INPUT } from "@/components/input-style";
 import { requireClient } from "@/lib/auth";
 import { formatAed } from "@/lib/money";
@@ -107,42 +108,46 @@ export default async function PublicationsPage({ searchParams }: PageProps<"/pub
       </Form>
 
       {shown.length > 0 ? (
-        <ul className="grid gap-px border border-line bg-line md:grid-cols-2">
-          {shown.map((item) => (
-            <li key={item.id} className="flex flex-col gap-4 bg-paper p-6 sm:p-8">
-              <div className="flex items-start justify-between gap-6">
-                <div className="min-w-0">
-                  <h2 className="text-2xl">{item.name}</h2>
-                  <p className="text-sm text-muted">{TIERS[item.tier]}</p>
+        <ComparePicker>
+          <ul className="grid gap-px border border-line bg-line md:grid-cols-2">
+            {shown.map((item) => (
+              <li key={item.id} className="flex flex-col gap-4 bg-paper p-6 sm:p-8">
+                <div className="flex items-start justify-between gap-6">
+                  <div className="min-w-0">
+                    <h2 className="text-2xl">{item.name}</h2>
+                    <p className="text-sm text-muted">{TIERS[item.tier]}</p>
+                  </div>
+                  <p className="shrink-0 text-right font-heading text-xl font-semibold">
+                    {formatAed(item.chargeFils)}
+                    {item.discountFils > 0 && (
+                      <s className="block text-sm font-normal text-muted">{formatAed(item.priceFils)}</s>
+                    )}
+                  </p>
                 </div>
-                <p className="shrink-0 text-right font-heading text-xl font-semibold">
-                  {formatAed(item.chargeFils)}
-                  {item.discountFils > 0 && (
-                    <s className="block text-sm font-normal text-muted">{formatAed(item.priceFils)}</s>
-                  )}
-                </p>
-              </div>
-              <p>{item.audience}</p>
-              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-                <dt className="text-muted">Sectors</dt>
-                <dd>{item.sectors.join(", ")}</dd>
-                <dt className="text-muted">Market</dt>
-                <dd>{item.markets.join(", ")}</dd>
-                <dt className="text-muted">Language</dt>
-                <dd>{item.languages.join(", ")}</dd>
-                <dt className="text-muted">Time</dt>
-                <dd>Usually about {item.turnaround_days} days</dd>
-              </dl>
-              <ButtonLink
-                href={`/stories/new?publication=${item.id}`}
-                aria-label={`Request a story in ${item.name}`}
-                className="mt-auto"
-              >
-                Request a story
-              </ButtonLink>
-            </li>
-          ))}
-        </ul>
+                <p>{item.audience}</p>
+                <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+                  <dt className="text-muted">Sectors</dt>
+                  <dd>{item.sectors.join(", ")}</dd>
+                  <dt className="text-muted">Market</dt>
+                  <dd>{item.markets.join(", ")}</dd>
+                  <dt className="text-muted">Language</dt>
+                  <dd>{item.languages.join(", ")}</dd>
+                  <dt className="text-muted">Time</dt>
+                  <dd>Usually about {item.turnaround_days} days</dd>
+                </dl>
+                <div className="mt-auto flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <ButtonLink
+                    href={`/stories/new?publication=${item.id}`}
+                    aria-label={`Request a story in ${item.name}`}
+                  >
+                    Request a story
+                  </ButtonLink>
+                  <CompareCheckbox id={item.id} name={item.name} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </ComparePicker>
       ) : (
         <section className="border border-line p-6 sm:p-10">
           <h2 className="text-2xl">No publications found</h2>

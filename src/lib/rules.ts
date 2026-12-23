@@ -1,4 +1,4 @@
-import { formatAed, formatPercent, parseAed, quoteTopup, type MoneyRules } from "./money";
+import { bonusBps, formatAed, formatPercent, parseAed, quoteTopup, type MoneyRules } from "./money";
 import { quoteStory } from "./stories";
 
 type Unit = "aed" | "percent" | "count" | "hours" | "days" | "months";
@@ -40,6 +40,15 @@ export const RULE_GROUPS: {
     rules: [
       { key: "credit_valid_months", label: "New credit is valid for (months)", unit: "months" },
       { key: "returned_credit_days", label: "Extra days when expired credit comes back", unit: "days" },
+    ],
+  },
+  {
+    title: "Invite rewards",
+    note: "Bonus credit for both sides, once per new client. 0 AED switches it off. A change counts for first top-ups from now on.",
+    rules: [
+      { key: "referral_reward_fils", label: "Each side gets (AED)", unit: "aed" },
+      { key: "referral_min_topup_fils", label: "Smallest first top-up that counts (AED)", unit: "aed" },
+      { key: "referral_max_per_year", label: "Most rewards per client in a year", unit: "count" },
     ],
   },
   {
@@ -152,6 +161,18 @@ export function readRules(read: (name: string) => string, current: MoneyRules) {
     `This can't be higher than ${formatAed(next.topup_max_fils)}, the largest top-up.`,
   );
 
+  check(
+    "referral_min_topup_fils",
+    next.referral_min_topup_fils > 0 && next.referral_min_topup_fils <= next.topup_max_fils,
+    `Please use more than 0, up to ${formatAed(next.topup_max_fils)}.`,
+  );
+  check(
+    "referral_reward_fils",
+    next.referral_reward_fils <= Math.floor(next.referral_min_topup_fils / 2),
+    "This can't be more than half of the smallest first top-up that counts.",
+  );
+  range("referral_max_per_year", 0, 100, "count");
+
   const changed = RULES.filter(({ key }) => next[key] !== current[key]);
   return {
     next,
@@ -160,9 +181,18 @@ export function readRules(read: (name: string) => string, current: MoneyRules) {
   };
 }
 
-/** The most a client could get off in total: largest bonus plus largest discount. */
+/**
+ * The most you could give away on one top-up: its bonus, the invite rewards of
+ * both sides when it is a first one, and then the highest discount.
+ */
 export function worstCaseBps(rules: MoneyRules): number {
-  return Math.max(rules.bonus_1_bps, rules.bonus_2_bps) + rules.max_discount_bps;
+  const rewards = rules.referral_reward_fils * (rules.referral_max_per_year > 0 ? 2 : 1);
+  const smallest = Math.max(rules.referral_min_topup_fils, rules.first_topup_min_fils);
+  // Rewards weigh most on small top-ups, so only where each bonus starts matters.
+  const firstTopups = [smallest, rules.bonus_1_from_fils, rules.bonus_2_from_fils]
+    .filter((fils) => fils >= smallest)
+    .map((fils) => bonusBps(fils, rules) + Math.ceil((rewards * 10_000) / fils));
+  return Math.max(rules.bonus_1_bps, rules.bonus_2_bps, ...firstTopups) + rules.max_discount_bps;
 }
 
 export const WORST_CASE_LIMIT_BPS = 2_000;

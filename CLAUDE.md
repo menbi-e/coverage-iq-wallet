@@ -21,6 +21,7 @@ Next.js, TypeScript, Tailwind, Supabase (login, database), Vercel (region hnd1),
 - Refund after live: admin only, reason required. Credit returns to the same paid and bonus parts, tier progress drops. If that credit has expired, it gets 30 more days.
 - Cash refund: unused paid credit only, not held credit. Unused bonus from that top-up is removed.
 - Tiers by net AED deducted on live placements: Silver 10,000 (1 free digital feature), Gold 30,000 (1 more, plus priority pitching), Platinum 75,000 (1 free business feature, plus priority pitching). Each free feature is given once ever. Used ones are not taken back.
+- Invite reward: 500 AED bonus credit for both sides, once, when a new client's first top-up is at least 10,000 AED. At most 5 per client a year. Never for yourself or an existing client. If that top-up is refunded in cash, the unused reward is removed from both.
 - Nudge when 3,000 AED or less from a tier. Low balance warning under 5,000 AED available.
 
 ## Safety rules
