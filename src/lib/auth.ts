@@ -11,7 +11,7 @@ export const requireUser = cache(async () => {
 
   const { data: profile, error } = await supabase
     .from("profiles")
-    .select("id, full_name, email, role, language, company:companies!inner(id, name)")
+    .select("id, full_name, email, role, language, guide_on, company:companies!inner(id, name)")
     .eq("id", auth.claims.sub)
     .maybeSingle();
 

@@ -21,7 +21,7 @@ export function ComparePicker({ children }: { children: ReactNode }) {
       {ids.length > 0 && (
         <Form
           action="/publications/compare"
-          className="sticky bottom-0 -mt-10 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border border-ink bg-white p-4"
+          className="sticky bottom-(--sila-bar,0px) -mt-10 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border border-ink bg-white p-4"
         >
           <p role="status">
             {ids.length < MIN_COMPARED ? t("1 picked. Pick 1 or 2 more to compare.") : t.n("picked", ids.length)}

@@ -46,6 +46,8 @@ export default async function NewStoryPage({ searchParams }: PageProps<"/stories
       </h1>
       <Sila page="new_story" />
       <StoryForm
+        // Another link, like one from Sila, starts again with what it fills in.
+        key={JSON.stringify(params)}
         {...options}
         storyId={draft?.id ?? randomUUID()}
         replacesStoryId={draft ? draft.replaces_story_id : (source?.id ?? null)}

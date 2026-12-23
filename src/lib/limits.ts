@@ -21,6 +21,7 @@ const LIMITS = {
   promo: [40, 10],
   export: [20, 10],
   emails: [20, 10],
+  guide: [60, 10],
 } as const;
 
 /**

@@ -63,6 +63,10 @@ They are in `supabase/migrations/20261228120000_planner_and_guide.sql`.
 - Suggestions are fixed rules in `src/lib/planner.ts`: goal, sector, price and order. No AI. The page shows the same rules in words, so change both together. They only use what admins fill in on the Publications page, like markets, languages and sectors.
 - `request_plan` calls the normal `request_story` for each story, in one transaction. If one fails, goes over the budget or over the balance, nothing is requested. The same plan sent twice counts once.
 - Sila, the guide, only reads. Tips are in `src/lib/guide.ts`. If its data can't be loaded it isn't shown and the page works. "Listen" uses the browser's own voice in the page's language, and is hidden when there is none.
+- Clients can also ask her questions, by typing or with the microphone. She follows fixed word lists and rules, without any AI service: `src/lib/sila/words.ts` has the words in English and Arabic, `understand.ts` chooses the subject, and `answer.ts` writes the answer. To teach her a new way of saying something, add the words there and an example to `tests/unit/sila-phrases.ts`.
+- Her answers are made on the server with the client's own login (`src/lib/sila/actions.ts`), so she can't see another client. She only reads and links to pages. Questions are not saved or logged. A client can ask 60 questions in 10 minutes.
+- The microphone uses the browser's own speech recognition, only after a press, and some browsers send the audio to their maker. The button is hidden where there is none. `next.config.ts` allows the microphone for our own site only.
+- Pages can be opened filled in: `/publications?max=5000`, `/topup?amount=25000`, `/stories/new?publication=...`, `/planner?goal=launch&budget=10000`.
 - Closing the guide lasts until the browser is closed. Turning it off is saved on the profile.
 
 ## How English and Arabic work
