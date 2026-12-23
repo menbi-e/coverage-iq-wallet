@@ -4,6 +4,15 @@ export type FormState = {
   fieldErrors?: Record<string, string>;
   /** What the person typed, so the form is not cleared. Never passwords. */
   values?: Record<string, string>;
+  /** The second step of a ReviewForm: what will happen, before it happens. */
+  review?: {
+    title: string;
+    lines: [label: string, value: string][];
+    warnings?: string[];
+    confirm: string;
+    /** What the numbers were based on. Sent back, so a change in between stops it. */
+    expected?: string;
+  };
 };
 
 export function readText(formData: FormData, name: string): string {

@@ -1,127 +1,172 @@
 import type { Metadata } from "next";
-import Form from "next/form";
-import { Button, ButtonLink } from "@/components/button";
+import { AmountRow } from "@/components/amount-row";
+import { EmptyBox } from "@/components/empty-box";
+import { TextLink } from "@/components/text-link";
 import { requireAdmin } from "@/lib/auth";
-import { formatDate } from "@/lib/dates";
+import { formatDateTime } from "@/lib/dates";
 import { formatAed } from "@/lib/money";
+import { createServiceClient } from "@/lib/supabase/service";
+import { TRANSACTION_TYPES } from "@/lib/transactions";
 
-export const metadata: Metadata = { title: "Clients" };
+export const metadata: Metadata = { title: "Overview" };
 
-const PAGE_SIZE = 25;
-
-function pageHref(search: string, page: number) {
-  const params = new URLSearchParams();
-  if (search) params.set("q", search);
-  if (page > 1) params.set("page", String(page));
-  return params.size ? `/admin?${params}` : "/admin";
-}
-
-export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
+export default async function OverviewPage() {
   const { supabase } = await requireAdmin();
-  const params = await searchParams;
-  const search = typeof params.q === "string" ? params.q.trim().slice(0, 200) : "";
-  const page = Math.min(Math.max(Math.trunc(Number(params.page)) || 1, 1), 100_000);
+  // Writes down credit that expired in the last hour, so the totals are exact.
+  const expired = await createServiceClient()?.rpc("expire_credit");
+  if (expired?.error) console.error("Could not expire credit", expired.error.message);
 
-  const { data: clients, error } = await supabase.rpc("search_clients", {
-    search,
-    page_size: PAGE_SIZE,
-    page_number: page,
-  });
-  if (error) throw new Error(`Could not load clients: ${error.message}`);
+  const [overview, low, latest, todo, settings] = await Promise.all([
+    supabase.rpc("admin_overview").single(),
+    supabase.rpc("clients_running_low"),
+    supabase
+      .from("transactions")
+      .select("*, company:companies!inner(name)")
+      .order("id", { ascending: false })
+      .limit(8),
+    supabase.rpc("stories_needing_action"),
+    supabase.from("settings").select("low_balance_fils").single(),
+  ]);
+  for (const { error } of [overview, low, latest, todo, settings])
+    if (error) throw new Error(`Could not load overview: ${error.message}`);
+  const o = overview.data!;
+  const owed = o.owed_paid_fils + o.owed_bonus_fils;
+  const lowCount = low.data![0]?.total_count ?? 0;
+  const actions = todo.data!.length;
 
-  const total = clients[0]?.total_count ?? 0;
-  const hasNext = page * PAGE_SIZE < total;
+  const cards = [
+    {
+      label: "Credit loaded",
+      value: o.loaded_paid_fils + o.loaded_bonus_fils,
+      text: `${formatAed(o.loaded_paid_fils)} paid, ${formatAed(o.loaded_bonus_fils)} bonus`,
+    },
+    {
+      label: "Credit used",
+      value: o.used_paid_fils + o.used_bonus_fils,
+      text: "Charged for live stories, after refunds",
+    },
+    { label: "On hold", value: o.held_fils, text: "For stories that aren't live yet, and refunds on their way" },
+  ];
+  const sums: [string, number][] = [
+    ["Paid credit loaded", o.loaded_paid_fils],
+    ["Bonus with top-ups", o.loaded_bonus_fils],
+    ["Added by you", o.added_fils],
+    ["Removed by you", -o.removed_fils],
+    ["Used for live stories", -(o.used_paid_fils + o.used_bonus_fils)],
+    ["Expired", -o.expired_fils],
+    ["Paid back in cash, before VAT", -o.cash_paid_fils],
+    ["Bonus removed with cash refunds", -o.cash_bonus_fils],
+  ];
 
   return (
-    <div className="flex flex-col gap-10">
-      <h1 className="text-4xl sm:text-5xl">Clients</h1>
-      <Form action="/admin" role="search" className="flex max-w-2xl flex-col gap-3 sm:flex-row sm:items-end">
-        <div className="flex flex-1 flex-col gap-2">
-          <label htmlFor="q" className="font-semibold">
-            Search by company, name or email
-          </label>
-          <input
-            key={search}
-            id="q"
-            name="q"
-            type="search"
-            defaultValue={search}
-            maxLength={200}
-            className="min-h-12 w-full rounded-none border border-ink/50 bg-white px-4 text-base"
-          />
-        </div>
-        <Button type="submit">Search</Button>
-      </Form>
+    <div className="flex flex-col gap-12">
+      <h1 className="text-4xl sm:text-5xl">Overview</h1>
 
-      {clients.length > 0 ? (
-        <section className="flex flex-col gap-4">
-          <p className="text-muted">
-            {total === 1 ? "1 client" : `${total} clients`}
-            {search && ` matching "${search}"`}
-          </p>
-          <ul className="border-t border-line">
-            {clients.map((client) => (
+      {actions > 0 && (
+        <p className="border border-accent bg-white p-4">
+          {actions === 1 ? "1 thing needs" : `${actions} things need`} your action.{" "}
+          <TextLink href="/admin/stories">See what to do</TextLink>
+        </p>
+      )}
+
+      <section className="bg-black-area p-6 text-paper sm:p-10">
+        <h2 className="font-sans text-base font-semibold tracking-normal">Unused credit we still owe in services</h2>
+        <p className="mt-4 font-heading text-5xl font-semibold tracking-tight break-words sm:text-7xl">
+          {formatAed(owed)}
+        </p>
+        <p className="mt-4 text-paper/75">
+          {formatAed(o.owed_paid_fils)} paid, {formatAed(o.owed_bonus_fils)} bonus. Includes credit on hold.
+        </p>
+      </section>
+
+      <dl className="grid gap-px border border-line bg-line md:grid-cols-3">
+        {cards.map(({ label, value, text }) => (
+          <div key={label} className="bg-paper p-6">
+            <dt className="font-semibold">{label}</dt>
+            <dd className="mt-3 font-heading text-3xl font-semibold break-words">{formatAed(value)}</dd>
+            <dd className="mt-2 text-sm text-muted">{text}</dd>
+          </div>
+        ))}
+      </dl>
+
+      <div className="grid gap-12 lg:grid-cols-2 lg:gap-16">
+        <section>
+          <h2 className="text-2xl">How this adds up</h2>
+          <p className="mt-2 text-muted">Every number comes from the transaction history.</p>
+          <dl className="mt-6">
+            {sums.map(([label, fils]) => (
+              <AmountRow key={label} label={label} value={formatAed(fils)} />
+            ))}
+            <AmountRow strong label="Still owed" value={formatAed(sums.reduce((sum, [, fils]) => sum + fils, 0))} />
+          </dl>
+        </section>
+        <section>
+          <h2 className="text-2xl">Given away</h2>
+          <p className="mt-2 text-muted">Discounts count once a story is live.</p>
+          <dl className="mt-6">
+            <AmountRow label="Bonus with top-ups" value={formatAed(o.loaded_bonus_fils)} />
+            <AmountRow label="Bonus credit added by you" value={formatAed(o.added_fils)} />
+            <AmountRow label="Discounts on live stories" value={formatAed(o.discounts_fils)} />
+            <AmountRow
+              strong
+              label="Together"
+              value={formatAed(o.loaded_bonus_fils + o.added_fils + o.discounts_fils)}
+            />
+          </dl>
+        </section>
+      </div>
+
+      <section>
+        <h2 className="text-2xl">Clients running low{lowCount > 0 && ` (${lowCount})`}</h2>
+        <p className="mt-2 text-muted">Less than {formatAed(settings.data!.low_balance_fils)} ready to spend.</p>
+        {lowCount > 0 ? (
+          <ul className="mt-6 border-t border-line">
+            {low.data!.map((client) => (
               <li
-                key={client.id}
-                className="grid gap-x-6 gap-y-1 border-b border-line py-5 md:grid-cols-[2fr_3fr_2fr] md:items-baseline"
+                key={client.company_id}
+                className="flex items-center justify-between gap-6 border-b border-line py-3"
               >
-                <h2 className="min-w-0 text-lg break-words">{client.company_name}</h2>
-                <p className="min-w-0 break-words">
-                  {client.full_name}
-                  <span className="block text-muted">{client.email}</span>
-                  <span className="block text-sm text-muted">Joined {formatDate(client.created_at)}</span>
-                </p>
-                <div className="mt-2 md:mt-0 md:text-right">
-                  <p className="font-heading text-lg font-semibold">
-                    {formatAed(client.ready_fils)}
-                    <span className="font-sans text-sm font-normal text-muted"> ready to spend</span>
-                  </p>
-                  {client.held_fils > 0 && (
-                    <p className="text-sm text-muted">{formatAed(client.held_fils)} on hold</p>
-                  )}
-                  {client.is_low && (
-                    <p className="mt-2 inline-block border border-accent px-2 py-1 text-sm font-semibold text-accent">
-                      Low balance
-                    </p>
-                  )}
-                </div>
+                <span className="min-w-0 break-words">
+                  <TextLink href={`/admin/clients/${client.company_id}`}>{client.company_name}</TextLink>
+                </span>
+                <span className="shrink-0 font-heading text-lg font-semibold">{formatAed(client.ready_fils)}</span>
               </li>
             ))}
           </ul>
+        ) : (
+          <p className="mt-6 border border-line p-6">Nobody is running low.</p>
+        )}
+      </section>
+
+      {latest.data!.length > 0 ? (
+        <section>
+          <h2 className="text-2xl">Latest activity</h2>
+          <ul className="mt-6 border-t border-line">
+            {latest.data!.map((item) => {
+              const { label, sign } = TRANSACTION_TYPES[item.type];
+              return (
+                <li key={item.id} className="flex items-start justify-between gap-6 border-b border-line py-4">
+                  <div className="min-w-0">
+                    <TextLink href={`/admin/clients/${item.company_id}`}>{item.company.name}</TextLink>
+                    <p className="break-words">
+                      {label}
+                      {item.description && `, ${item.description}`}
+                    </p>
+                    <p className="text-sm text-muted">{formatDateTime(item.created_at)}</p>
+                  </div>
+                  <p className={`shrink-0 pt-2 font-heading text-lg font-semibold ${sign === 1 ? "text-ok" : ""}`}>
+                    {sign === 1 ? "+ " : sign === -1 ? "- " : ""}
+                    {formatAed(item.amount_fils)}
+                  </p>
+                </li>
+              );
+            })}
+          </ul>
         </section>
       ) : (
-        <section className="border border-line p-6 sm:p-10">
-          <h2 className="text-2xl">
-            {search ? "No clients found" : page > 1 ? "No more clients" : "No clients yet"}
-          </h2>
-          <p className="mt-4 max-w-xl break-words text-muted">
-            {search
-              ? `Nothing matches "${search}". Check the spelling or try a shorter word.`
-              : page > 1
-                ? "You have reached the end of the list."
-                : "When a client signs up, they appear here automatically."}
-          </p>
-        </section>
-      )}
-
-      {(search || page > 1 || hasNext) && (
-        <nav aria-label="Client list" className="flex flex-wrap gap-4">
-          {page > 1 && (
-            <ButtonLink variant="outline" href={pageHref(search, page - 1)}>
-              Previous
-            </ButtonLink>
-          )}
-          {hasNext && (
-            <ButtonLink variant="outline" href={pageHref(search, page + 1)}>
-              Next
-            </ButtonLink>
-          )}
-          {search && (
-            <ButtonLink variant="outline" href="/admin">
-              Show all clients
-            </ButtonLink>
-          )}
-        </nav>
+        <EmptyBox title="No activity yet">
+          When a client tops up or requests a story, it appears here.
+        </EmptyBox>
       )}
     </div>
   );

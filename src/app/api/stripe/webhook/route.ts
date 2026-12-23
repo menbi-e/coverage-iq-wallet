@@ -1,10 +1,11 @@
 import type Stripe from "stripe";
+import { syncCashRefund } from "@/lib/cash-refunds";
 import { getPayments } from "@/lib/payments";
 import { isUuid } from "@/lib/uuid";
 
 /**
- * The only place that adds top-up credit. Stripe calls it after a payment, and
- * calls again if it gets an error, so every step is safe to repeat.
+ * The only place that adds top-up credit. Stripe calls it after a payment or a
+ * refund, and calls again if it gets an error, so every step is safe to repeat.
  */
 export async function POST(request: Request) {
   const payments = getPayments();
@@ -28,6 +29,20 @@ export async function POST(request: Request) {
     case "checkout.session.async_payment_failed":
     case "checkout.session.expired":
       break;
+    case "refund.created":
+    case "refund.updated":
+    case "refund.failed": {
+      const refundId = event.data.object.metadata?.cash_refund_id;
+      if (!isUuid(refundId)) return reply("Ignored");
+      try {
+        const { error } = await syncCashRefund(payments, event.data.object.id, refundId);
+        if (error) throw new Error(error.message);
+      } catch (error) {
+        console.error("Stripe refund webhook failed", event.id, refundId, error instanceof Error ? error.message : "");
+        return reply("Could not save", 500);
+      }
+      return reply("OK");
+    }
     default:
       return reply("Ignored");
   }

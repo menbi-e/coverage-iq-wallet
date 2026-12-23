@@ -32,7 +32,20 @@ export function StoryDetails({ story }: { story: Story }) {
               />
             )}
             <AmountRow strong label={moneyLabel} value={formatAed(story.charge_fils ?? 0)} />
+            {story.refunded_fils > 0 && (
+              <>
+                <AmountRow label="Refunded" value={formatAed(story.refunded_fils)} />
+                <AmountRow
+                  strong
+                  label="Charged after refund"
+                  value={formatAed((story.charge_fils ?? 0) - story.refunded_fils)}
+                />
+              </>
+            )}
           </dl>
+          {story.price_reason && (
+            <p className="mt-4 break-words text-muted">Price set by the agency: {story.price_reason}</p>
+          )}
         </section>
       )}
     </div>

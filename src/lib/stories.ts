@@ -59,7 +59,9 @@ export function whatHappensNext(story: Story): string {
     case "secured":
       return `${outlet} has agreed to run your story. We'll add the link here when it's live. You are charged only then.`;
     case "live":
-      return `Your story is live. ${amount} was charged.`;
+      return `Your story is live. ${amount} was charged.${
+        story.refunded_fils ? ` ${formatAed(story.refunded_fils)} of it was refunded to your balance.` : ""
+      }`;
     case "cancelled":
       if (story.ended_by === "client")
         return `You cancelled this request. The full ${amount} went back to your balance.`;
@@ -94,6 +96,22 @@ export function notificationText(
       return { title: "Story not published", text: `${outlet} didn't publish your story. ${amount} went back to your balance. Choose what to do next.` };
     case "refund_handled":
       return { title: "Refund request answered", text: `The agency answered your refund request for ${outlet}.` };
+    case "logged_hold":
+      return { title: "The agency added a story for you", text: `${amount} is on hold for ${outlet}. It hasn't been charged.` };
+    case "logged_live":
+      return { title: "The agency added a live story for you", text: `Your story in ${outlet} is live. ${amount} was charged.` };
+    case "story_refunded":
+      return { title: "Story refunded", text: `${amount} for ${outlet} went back to your balance.` };
+    case "credit_added":
+      return { title: "Credit added", text: `The agency added ${amount} to your balance.` };
+    case "credit_removed":
+      return { title: "Credit removed", text: `The agency removed ${amount} from your balance.` };
+    case "refund_declined":
+      return { title: "Refund request declined", text: `The agency declined your refund request for ${outlet}. The credit is still yours to spend.` };
+    case "refund_paid":
+      return { title: "Refund sent", text: `${amount}, including VAT, is on its way to the card you paid with.` };
+    case "refund_failed":
+      return { title: "Refund didn't go through", text: `${amount} is back in your balance. The agency will look at it again.` };
   }
 }
 
@@ -118,7 +136,20 @@ const PROBLEMS: Record<string, string> = {
   wrong_step: "This story has already moved on. Please check where it is now.",
   live_link_required: "Please paste the full link, starting with https://",
   reason_required: "Please write a reason.",
-  already_handled: "This refund request is already closed.",
+  already_handled: "This refund request was already answered.",
+  not_live: "Only live stories can be refunded.",
+  more_than_charged: "This is more than what is left to refund.",
+  amount_changed: "The amounts have just changed. Please check the new numbers and try again.",
+  not_enough_ready: "The client doesn't have that much ready to spend. Credit on hold can't be removed.",
+  not_enough_credit: "The client doesn't have enough credit for this.",
+  invalid_amount: "Please enter a valid amount.",
+  company_not_found: "We can't find that client.",
+  nothing_to_refund: "There is no unused paid credit left to refund for this story.",
+  no_payment_to_refund: "This credit has no Stripe payment behind it, so it can't be paid back here.",
+  name_taken: "There is already a publication with this name.",
+  nothing_changed: "Nothing is different, so there is nothing to save.",
+  rules_changed_meanwhile: "Someone else just changed the rules. Please reload the page and try again.",
+  invalid_rules: "These rules don't fit together. Please check the numbers.",
   story_not_found: "We can't find that story.",
 };
 

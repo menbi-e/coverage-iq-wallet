@@ -140,6 +140,7 @@ export function TopupForm({
           <p className="mt-6 text-muted">Enter an amount to see what you pay and what you get.</p>
         )}
         <input type="hidden" name="amount" value={amount === null ? "" : amount / FILS_PER_AED} />
+        <input type="hidden" name="expected_bonus" value={quote?.bonusFils ?? ""} />
         <input type="hidden" name="expected_total" value={quote?.totalFils ?? ""} />
         <div className="mt-8 flex flex-col gap-4">
           {state.error && <Notice tone="error">{state.error}</Notice>}

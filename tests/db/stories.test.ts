@@ -364,16 +364,6 @@ describe("when the outlet doesn't publish", () => {
     );
     expect(requests).toHaveLength(1);
     expect(requests[0]).toMatchObject({ paid_fils: aed(1_000), status: "open" });
-
-    const answer = (by: Person, note: string) =>
-      rows("select public.handle_refund_request($1, $2, $3)", [by.id, requests[0].id, note]);
-    await expect(answer(client, "Yes")).rejects.toThrow("admin_only");
-    await expect(answer(admin, " ")).rejects.toThrow("reason_required");
-    const before = await balance(client);
-    await answer(admin, "We will call you");
-    await expect(answer(admin, "Again")).rejects.toThrow("already_handled");
-    expect(await balance(client)).toEqual(before);
-    expect((await notices(client)).at(-1)).toEqual(["refund_handled", null]);
   });
 
   test("a story paid only with bonus can't be refunded", async () => {

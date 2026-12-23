@@ -53,7 +53,10 @@ export default async function AdminStoriesPage({ searchParams }: PageProps<"/adm
 
   return (
     <div className="flex flex-col gap-14">
-      <h1 className="text-4xl sm:text-5xl">Stories</h1>
+      <div className="flex flex-wrap items-end justify-between gap-6">
+        <h1 className="text-4xl sm:text-5xl">Stories</h1>
+        <ButtonLink href="/admin/stories/new">Log a placement</ButtonLink>
+      </div>
 
       <section>
         <h2 className="text-2xl">Needs your action{todo.data.length > 0 && ` (${todo.data.length})`}</h2>

@@ -8,7 +8,11 @@ export type TransactionType =
   | "release"
   | "deduct"
   | "refund"
-  | "expire";
+  | "expire"
+  | "adjust_add"
+  | "adjust_remove"
+  | "cash_refund"
+  | "cash_refund_returned";
 
 export type PublicationTier = "tier_1" | "business" | "digital";
 
@@ -32,7 +36,35 @@ export type NotificationKind =
   | "cancelled_by_client"
   | "cancelled_by_agency"
   | "not_published"
-  | "refund_handled";
+  | "refund_handled"
+  | "logged_hold"
+  | "logged_live"
+  | "story_refunded"
+  | "credit_added"
+  | "credit_removed"
+  | "refund_declined"
+  | "refund_paid"
+  | "refund_failed";
+
+/** "handled" is only for requests answered before approving was possible. */
+export type RefundRequestStatus = "open" | "approved" | "declined" | "handled";
+
+export type AuditAction =
+  | "story_logged"
+  | "story_moved"
+  | "story_closed"
+  | "story_refunded"
+  | "credit_added"
+  | "credit_removed"
+  | "refund_approved"
+  | "refund_declined"
+  | "cash_refund_paid"
+  | "cash_refund_failed"
+  | "publication_added"
+  | "publication_changed"
+  | "rules_changed";
+
+export type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
 
 type PublicationRow = {
   id: string;
@@ -79,6 +111,9 @@ type StoryRow = {
   secured_at: string | null;
   live_at: string | null;
   cancelled_at: string | null;
+  refunded_fils: number;
+  price_reason: string | null;
+  logged_by_agency: boolean;
 };
 
 /** All `_fils` values are whole fils: 1 AED = 100 fils. `_bps`: 1% = 100. */
@@ -111,6 +146,7 @@ type SettingsRow = {
   platinum_from_fils: number;
   platinum_free_business_features: number;
   tier_nudge_fils: number;
+  version: number;
 };
 
 type TopupRow = {
@@ -131,6 +167,24 @@ type TopupRow = {
   stripe_payment_intent_id: string | null;
   created_at: string;
   paid_at: string | null;
+};
+
+type CashRefundRow = {
+  id: string;
+  company_id: string;
+  request_id: string;
+  topup_id: string;
+  hold_id: string;
+  paid_fils: number;
+  vat_fils: number;
+  total_fils: number;
+  bonus_removed_fils: number;
+  status: "processing" | "paid" | "failed";
+  stripe_payment_intent_id: string;
+  stripe_refund_id: string | null;
+  created_by: string;
+  created_at: string;
+  settled_at: string | null;
 };
 
 /** Matches supabase/migrations. Update it when the database changes. */
@@ -167,7 +221,7 @@ export type Database = {
       settings: {
         Row: SettingsRow;
         Insert: never;
-        Update: Partial<Omit<SettingsRow, "id">>;
+        Update: never;
         Relationships: [];
       };
       topups: {
@@ -180,7 +234,9 @@ export type Database = {
         Row: {
           id: string;
           company_id: string;
-          topup_id: string;
+          // One of these two is always empty.
+          topup_id: string | null;
+          adjustment_id: string | null;
           kind: "paid" | "bonus";
           original_fils: number;
           available_fils: number;
@@ -190,7 +246,15 @@ export type Database = {
         };
         Insert: never;
         Update: never;
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "credit_parts_topup_id_fkey";
+            columns: ["topup_id"];
+            isOneToOne: false;
+            referencedRelation: "topups";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       transactions: {
         Row: {
@@ -208,10 +272,19 @@ export type Database = {
           reason: string | null;
           created_by: string | null;
           created_at: string;
+          adjustment_id: string | null;
         };
         Insert: never;
         Update: never;
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "transactions_company_id_fkey";
+            columns: ["company_id"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       publications: {
         Row: PublicationRow;
@@ -246,7 +319,7 @@ export type Database = {
           company_id: string;
           story_id: string;
           paid_fils: number;
-          status: "open" | "handled";
+          status: RefundRequestStatus;
           note: string | null;
           handled_by: string | null;
           handled_at: string | null;
@@ -255,13 +328,74 @@ export type Database = {
         };
         Insert: never;
         Update: never;
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "refund_requests_company_id_fkey";
+            columns: ["company_id"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "refund_requests_story_id_fkey";
+            columns: ["story_id"];
+            isOneToOne: true;
+            referencedRelation: "stories";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      cash_refunds: {
+        Row: CashRefundRow;
+        Insert: never;
+        Update: never;
+        Relationships: [
+          {
+            foreignKeyName: "cash_refunds_request_id_fkey";
+            columns: ["request_id"];
+            isOneToOne: false;
+            referencedRelation: "refund_requests";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "cash_refunds_topup_id_fkey";
+            columns: ["topup_id"];
+            isOneToOne: false;
+            referencedRelation: "topups";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      audit_log: {
+        Row: {
+          id: number;
+          actor_id: string | null;
+          actor_name: string;
+          action: AuditAction;
+          company_id: string | null;
+          subject: string | null;
+          before: Record<string, Json> | null;
+          after: Record<string, Json> | null;
+          reason: string | null;
+          created_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [
+          {
+            foreignKeyName: "audit_log_company_id_fkey";
+            columns: ["company_id"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       notifications: {
         Row: {
           id: number;
           company_id: string;
-          story_id: string;
+          story_id: string | null;
           kind: NotificationKind;
           amount_fils: number | null;
           created_at: string;
@@ -286,6 +420,7 @@ export type Database = {
         Args: { search?: string; page_size?: number; page_number?: number };
         Returns: {
           id: string;
+          company_id: string;
           full_name: string;
           email: string;
           company_name: string;
@@ -294,6 +429,47 @@ export type Database = {
           ready_fils: number;
           held_fils: number;
           is_low: boolean;
+        }[];
+      };
+      admin_overview: {
+        Args: Record<never, never>;
+        Returns: Record<
+          | "loaded_paid_fils"
+          | "loaded_bonus_fils"
+          | "added_fils"
+          | "removed_fils"
+          | "used_paid_fils"
+          | "used_bonus_fils"
+          | "held_fils"
+          | "owed_paid_fils"
+          | "owed_bonus_fils"
+          | "expired_fils"
+          | "cash_paid_fils"
+          | "cash_bonus_fils"
+          | "discounts_fils",
+          number
+        >[];
+      };
+      clients_running_low: {
+        Args: Record<never, never>;
+        Returns: {
+          company_id: string;
+          company_name: string;
+          ready_fils: number;
+          total_count: number;
+        }[];
+      };
+      client_story_terms: {
+        Args: { p_company_id: string };
+        Returns: { discount_bps: number; press_releases_left: number; bios_left: number }[];
+      };
+      refund_request_lines: {
+        Args: { p_request_id: string };
+        Returns: {
+          receipt_number: number;
+          paid_fils: number;
+          vat_fils: number;
+          bonus_fils: number;
         }[];
       };
       my_wallet: {
@@ -376,10 +552,90 @@ export type Database = {
         Args: { p_admin_id: string; p_story_id: string; p_ended_by: string; p_reason: string };
         Returns: undefined;
       };
-      handle_refund_request: {
+      refund_story: {
+        Args: {
+          p_admin_id: string;
+          p_refund_id: string;
+          p_story_id: string;
+          p_amount_fils: number;
+          p_expected_left_fils: number;
+          p_reason: string;
+        };
+        Returns: undefined;
+      };
+      adjust_credit: {
+        Args: {
+          p_admin_id: string;
+          p_adjustment_id: string;
+          p_company_id: string;
+          p_direction: string;
+          p_amount_fils: number;
+          p_expected_ready_fils: number;
+          p_reason: string;
+        };
+        Returns: undefined;
+      };
+      log_story: {
+        Args: {
+          p_admin_id: string;
+          p_story_id: string;
+          p_company_id: string;
+          p_publication_id: string;
+          p_title: string;
+          p_description: string;
+          p_included_item: IncludedItem | null;
+          p_price_fils: number;
+          p_price_reason: string | null;
+          p_status: string;
+          p_live_url: string | null;
+          p_expected_charge_fils: number;
+        };
+        Returns: string;
+      };
+      approve_refund: {
+        Args: {
+          p_admin_id: string;
+          p_request_id: string;
+          p_note: string;
+          p_expected_total_fils: number;
+        };
+        Returns: CashRefundRow[];
+      };
+      decline_refund: {
         Args: { p_admin_id: string; p_request_id: string; p_note: string };
         Returns: undefined;
       };
+      settle_cash_refund: {
+        Args: { p_cash_refund_id: string; p_stripe_refund_id: string | null; p_status: string };
+        Returns: boolean;
+      };
+      save_publication: {
+        Args: {
+          p_admin_id: string;
+          p_publication_id: string;
+          p_name: string;
+          p_tier: string;
+          p_price_fils: number;
+          p_turnaround_days: number;
+          p_audience: string;
+          p_sectors: string[];
+          p_markets: string[];
+          p_languages: string[];
+          p_is_active: boolean;
+          p_reason: string | null;
+        };
+        Returns: undefined;
+      };
+      update_rules: {
+        Args: {
+          p_admin_id: string;
+          p_version: number;
+          p_changes: Record<string, number>;
+          p_reason: string;
+        };
+        Returns: undefined;
+      };
+      expire_credit: { Args: Record<never, never>; Returns: undefined };
       start_topup: {
         Args: { p_user_id: string; p_credit_fils: number; p_expected_total_fils: number };
         Returns: TopupRow;
